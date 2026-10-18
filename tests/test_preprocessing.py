@@ -61,5 +61,6 @@ scores = cross_validate(
     error_score='raise',
 )
 assert len(scores['test_score']) == 5
+assert len(list(make_cv(n_repeats=3).split(X_train, y_train))) == 15
 
 print('ok — divisão, imputação, encoding, escala e pipeline verificados')

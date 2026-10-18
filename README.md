@@ -1,67 +1,75 @@
 # Aprendizado de Máquina — UFRGS · INF01017
 
-Para continuar o pré-processamento e o pipeline, consulte o [documento de passagem do T1](trabalhos/trabalho-01/PASSAGEM_PIPELINE.md), com decisões, estado atual, exemplo de integração e pendências para o colega ou agente de IA.
+Projeto prático de modelagem preditiva: caracterizar um problema de classificação e comparar classificadores por spot-checking. O código reutilizável para execução pelo terminal e testes fica em `src/`; o notebook incorpora cópias locais das funções necessárias em células de apoio junto às seções onde são usadas, para poder ser executado sem importar módulos do repositório. Os testes ficam em `tests/`.
 
-Trabalho prático de modelagem preditiva. No **T1**, a equipe caracteriza o problema e compara algoritmos por spot-checking; no **T2**, aprofundará os modelos selecionados.
+## Problema e estado
 
-O dataset escolhido é **Mental Health and Burnout Prediction**. O problema é classificação binária de **alto risco de burnout**: `High = 1`, `Low/Moderate = 0`. O CSV não contém um diagnóstico binário. A referência original, licença e processo de coleta ainda precisam ser documentados pela equipe.
+Dataset: **Mental Health and Burnout Prediction**. O target é classificação binária de alto risco: `Burnout_Risk == "High"` → 1; `Low` ou `Moderate` → 0. A classe 0 significa ausência de alto risco, não ausência de burnout. O arquivo não contém diagnóstico binário. A equipe ainda deve documentar fonte original, licença, coleta e significado das escalas.
 
-## Estado atual
+A caracterização, EDA, pré-processamento, spot-checking e avaliação final estão reunidos por seções em `notebooks/Main_Notebook.ipynb`. As funções estão copiadas para células de suporte junto das seções em que são usadas; em execução, o notebook só depende dos pacotes instalados e do CSV. São comparados Regressão Logística, Random Forest, k-NN, MLPClassifier e SVC RBF. O T2 já foi concluído, conforme informado pela equipe. O CSV não está neste workspace; por isso não há resultados numéricos de execução nesta cópia do notebook.
 
-Implementados: caracterização, dicionário das 40 colunas, auditoria de nulos e duplicatas, reserva estratificada de teste, distribuições, boxplots, correlações, taxas por grupos, análise do balanceamento, conclusões e pipeline reutilizável em `src/preprocessing.py`. Gráficos feitos em Altair, com agregações em pandas sobre todos os dados do treino.
+O protocolo reserva 20% para teste estratificado e aplica nos 80% restantes validação cruzada estratificada de 5 folds × 3 repetições. `average_precision` é a métrica principal; precision, recall, F1, balanced accuracy e ROC-AUC são complementares. O teste é avaliado uma vez, após a seleção por CV. Imputação, padronização e one-hot ficam dentro do `Pipeline` e são ajustados em cada fold.
 
-A seção 5 começa com uma dispersão interativa: seletores de features X/Y, filtro de classe, zoom e navegação. Esse gráfico usa aproximadamente 4.000 registros amostrados proporcionalmente por classe (seed 42), omitindo nulos apenas no par selecionado. Boxplots e sumarizações usam o treino completo.
-
-Pendente: execução do spot-checking, comparação das métricas e seleção de três modelos. Os algoritmos previstos são Regressão Logística, Random Forest, k-NN, MLPClassifier (rede neural) e SVC RBF. O notebook não apresenta resultados de modelos ainda não executados.
-
-## Organização
+## Estrutura
 
 ```text
-trabalhos/
-  trabalho-01/
-    Main_Notebook.ipynb       # análise e interpretação
-    src/eda.py                # sumarizações e gráficos da EDA
-    src/preprocessing.py      # divisão, pré-processador e pipeline (Parte 2)
-    tests/                    # verificação do pré-processamento com dados sintéticos
-    data/raw/                 # CSV original local, ignorado pelo Git
-    docs/                     # enunciado e template locais, ignorados pelo Git
-    build_notebook.py         # regenera estrutura; sobrescreve o notebook!
-  trabalho-02/                # reservado
+src/
+  eda.py                 # target, exclusões e análise exploratória
+  preprocessing.py       # divisão, transformação e validação cruzada
+  spot_checking.py       # modelos, métricas e execução da comparação
+notebooks/
+  Main_Notebook.ipynb       # fluxo completo, organizado por seções
+tests/
+  test_preprocessing.py
+  test_spot_checking.py
+data/raw/                 # CSV original local, não versionado
+docs/                     # enunciado e template locais, não versionados
+scripts/build_notebook.py # regenera o notebook de EDA
 requirements.txt
 ```
 
-## Executar
+O T2 está concluído. A documentação do projeto fica centralizada neste README.
 
-Recomendado Python 3.11 ou superior. Na raiz:
+## Preparar e executar
 
-```powershell
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-```
-
-No macOS/Linux:
+Recomendado Python 3.11 ou superior. Na raiz do repositório:
 
 ```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m ipykernel install --user --name ml-ufrgs --display-name "Python (ML UFRGS .venv)"
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m ipykernel install --user --name ml-ufrgs --display-name "Python (ML UFRGS)"
 ```
 
-O último comando registra o kernel; selecione **Python (ML UFRGS .venv)** no notebook. `ModuleNotFoundError: No module named 'altair'` indica kernel errado, não dependência faltando.
+No Windows, ative com `.venv\Scripts\Activate.ps1`. Selecione o kernel **Python (ML UFRGS)** no VS Code/Jupyter.
 
-Selecione o kernel `.venv` no VS Code/Jupyter e abra `trabalhos/trabalho-01/Main_Notebook.ipynb`. Coloque o arquivo original em `trabalhos/trabalho-01/data/raw/mental_health_burnout_prediction_dataset.csv` e execute todas as células em ordem. Os arquivos fornecidos já foram organizados nesses diretórios localmente. PDFs e CSVs não são enviados ao GitHub; quem clonar precisará obter o CSV da equipe/fonte original.
+Ao executar o notebook, sua primeira célula instala diretamente no kernel os pacotes com as faixas de versão do projeto; ela não lê `requirements.txt`.
 
-No Colab, clone o repositório, instale `requirements.txt`, abra o notebook e mantenha a pasta de trabalho dentro do clone. Envie o CSV ao caminho esperado ou ajuste `DATA_PATH`. O enunciado pede link compartilhável do notebook Colab na entrega; a equipe ainda precisa criá-lo.
+O dataset usado é [Mental Health and Burnout Prediction, no Kaggle](https://www.kaggle.com/datasets/mobeenfatimah/mental-health-and-burnout-prediction-dataset). Ao executar a seção 1 do notebook, o `curl` baixa o ZIP pela API pública do Kaggle e extrai o CSV para `data/raw/mental_health_burnout_prediction_dataset.csv`; a célula cria `data/raw` automaticamente. Se o arquivo já existir, o download é pulado. CSVs e PDFs são ignorados pelo Git e não são distribuídos neste repositório. Se a API exigir autenticação, entre no Kaggle e aceite as condições do dataset. Para baixar manualmente no terminal, crie `data/raw` antes de usar `curl` (`mkdir -p data/raw`) e salve o ZIP em `data/raw/mental-health-and-burnout-prediction-dataset.zip`.
 
-Gráficos, tabelas e conclusões ficam dentro do notebook, sem exportações automáticas para CSV, HTML ou Markdown. Use um renderizador compatível com Altair (VS Code, Jupyter ou Colab).
+Abra e execute `notebooks/Main_Notebook.ipynb` em ordem. O spot-checking também pode ser executado do terminal, a partir da raiz:
 
-Validação local: a EDA foi executada. O Windows bloqueou a DLL `_sag_fast` do scikit-learn mesmo após reinstalação; por isso o ajuste demonstrativo do pré-processador permanece não validado neste ambiente. O notebook sinaliza explicitamente essa falha e continua a EDA. Antes do spot-checking, execute em um ambiente com scikit-learn/SciPy funcionais (por exemplo, o ambiente virtual ou Colab) e confirme a célula do pré-processador.
+```bash
+python -m src.spot_checking
+```
 
-## Cuidados metodológicos
+Tabelas e métricas são apresentadas no notebook ou terminal; não são exportadas automaticamente para arquivos. SVC RBF e k-NN podem levar tempo nesta escala. Os dados permanecem na proporção original, sem reamostragem ou ajuste de limiar.
 
-Seed 42, holdout estratificado 80/20 e proposta de cinco folds no treino. EDA detalhada usa o treino. Imputação, padronização e one-hot devem ser ajustados dentro de cada fold por `Pipeline`. Não reamostrar antes da divisão.
+Para regenerar o notebook: `python scripts/build_notebook.py`. Durante a geração, o script lê as implementações em `src/` e as copia para células locais organizadas por assunto; o notebook resultante não as importa ao executar. O comando sobrescreve `notebooks/Main_Notebook.ipynb`; preserve antes quaisquer edições manuais feitas diretamente no notebook.
 
-`Burnout_Score` reproduz `Burnout_Risk` por faixas e é excluído por vazamento direto. Também são excluídos o identificador, o rótulo original e, conservadoramente, estado mental e recomendação de IA, cuja temporalidade é desconhecida. A lista e os motivos estão em `src/eda.py`.
+## Decisões e limitações
 
-As conclusões descrevem este arquivo; não estabelecem causalidade ou validade clínica. A origem e o significado oficial das escalas permanecem pendentes. O relatório deve seguir o template fornecido, incluindo declaração de apoio de IA. Apoio inicial de Codex: organização, implementação da EDA e rascunho de interpretação; revisão e justificativa cabem à equipe.
+- Seed padrão: 42. Holdout estratificado 80/20; CV estratificada repetida com 5 folds e 3 repetições.
+- `Burnout_Score` reproduz o rótulo por faixas e é excluído. Também são excluídos o identificador e o target original. `Mental_Health_Status` e `AI_Wellness_Recommendation` são excluídos conservadoramente porque sua temporalidade é desconhecida.
+- A EDA detalhada usa o treino. A dispersão interativa usa amostra proporcional de até 4.000 registros para visualização; tabelas e outros gráficos usam o treino completo.
+- As análises descrevem apenas este arquivo e não estabelecem causalidade ou validade clínica. Temporalidade, independência dos registros e construção das escalas precisam ser confirmadas na fonte.
+- Pendências da entrega: fonte e licença do dataset, confirmação da disponibilidade temporal das features, identificação do grupo, link Colab e declaração de apoio de IA conforme o enunciado. O T2 está concluído.
+
+## Testes
+
+Os testes usam dados sintéticos e não requerem o CSV:
+
+```bash
+python tests/test_preprocessing.py
+python tests/test_spot_checking.py
+```
