@@ -8,7 +8,7 @@ O dataset escolhido é **Mental Health and Burnout Prediction**. O problema é c
 
 ## Estado atual
 
-Implementados: caracterização, dicionário das 40 colunas, auditoria de nulos e duplicatas, reserva estratificada de teste, distribuições, boxplots, correlações, taxas por grupos, análise do balanceamento, conclusões e pré-processador reutilizável. Gráficos feitos em Altair, com agregações em pandas sobre todos os dados do treino.
+Implementados: caracterização, dicionário das 40 colunas, auditoria de nulos e duplicatas, reserva estratificada de teste, distribuições, boxplots, correlações, taxas por grupos, análise do balanceamento, conclusões e pipeline reutilizável em `src/preprocessing.py`. Gráficos feitos em Altair, com agregações em pandas sobre todos os dados do treino.
 
 A seção 5 começa com uma dispersão interativa: seletores de features X/Y, filtro de classe, zoom e navegação. Esse gráfico usa aproximadamente 4.000 registros amostrados proporcionalmente por classe (seed 42), omitindo nulos apenas no par selecionado. Boxplots e sumarizações usam o treino completo.
 
@@ -20,7 +20,9 @@ Pendente: execução do spot-checking, comparação das métricas e seleção de
 trabalhos/
   trabalho-01/
     Main_Notebook.ipynb       # análise e interpretação
-    src/eda.py                # sumarizações, gráficos e pré-processador
+    src/eda.py                # sumarizações e gráficos da EDA
+    src/preprocessing.py      # divisão, pré-processador e pipeline (Parte 2)
+    tests/                    # verificação do pré-processamento com dados sintéticos
     data/raw/                 # CSV original local, ignorado pelo Git
     docs/                     # enunciado e template locais, ignorados pelo Git
     build_notebook.py         # regenera estrutura; sobrescreve o notebook!
@@ -37,6 +39,16 @@ python -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 ```
+
+No macOS/Linux:
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m ipykernel install --user --name ml-ufrgs --display-name "Python (ML UFRGS .venv)"
+```
+
+O último comando registra o kernel; selecione **Python (ML UFRGS .venv)** no notebook. `ModuleNotFoundError: No module named 'altair'` indica kernel errado, não dependência faltando.
 
 Selecione o kernel `.venv` no VS Code/Jupyter e abra `trabalhos/trabalho-01/Main_Notebook.ipynb`. Coloque o arquivo original em `trabalhos/trabalho-01/data/raw/mental_health_burnout_prediction_dataset.csv` e execute todas as células em ordem. Os arquivos fornecidos já foram organizados nesses diretórios localmente. PDFs e CSVs não são enviados ao GitHub; quem clonar precisará obter o CSV da equipe/fonte original.
 

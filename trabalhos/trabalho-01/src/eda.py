@@ -159,17 +159,3 @@ def rate_chart(rates):
         y=alt.Y('categoria:N',title=None),
         tooltip=['feature:N','categoria:N','n:Q','positivos:Q',alt.Tooltip('taxa:Q',format='.2%')]
     ).properties(width=300,height=220).facet(facet='feature:N',columns=2).resolve_scale(y='independent')
-
-def make_preprocessor(X):
-    """Devolver não ajustado: encaixar dentro de Pipeline em cada fold."""
-    from sklearn.compose import ColumnTransformer
-    from sklearn.impute import SimpleImputer
-    from sklearn.pipeline import Pipeline
-    from sklearn.preprocessing import OneHotEncoder, StandardScaler
-    numeric=X.select_dtypes(include='number').columns.tolist()
-    categorical=X.columns.difference(numeric).tolist()
-    return ColumnTransformer([
-        ('numeric',Pipeline([('impute',SimpleImputer(strategy='median')),('scale',StandardScaler())]),numeric),
-        ('categorical',Pipeline([('impute',SimpleImputer(strategy='most_frequent')),
-                                ('encode',OneHotEncoder(handle_unknown='ignore',sparse_output=False))]),categorical)
-    ])
