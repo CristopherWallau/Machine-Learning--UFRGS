@@ -6,7 +6,7 @@ Nada é ajustado fora do fold: `make_pipeline` entrega estimadores prontos para
 
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
-from sklearn.model_selection import StratifiedKFold, train_test_split
+from sklearn.model_selection import RepeatedStratifiedKFold, StratifiedKFold, train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
@@ -46,6 +46,10 @@ def make_pipeline(X, model):
     return Pipeline([('prep', make_preprocessor(X)), ('model', model)])
 
 
-def make_cv():
-    """Mesmos folds para todos os modelos, para que a comparação seja pareada."""
-    return StratifiedKFold(n_splits=N_SPLITS, shuffle=True, random_state=SEED)
+def make_cv(n_repeats=1, seed=SEED):
+    """Devolve folds estratificados pareados; repetições são opcionais."""
+    if n_repeats < 1:
+        raise ValueError('n_repeats deve ser pelo menos 1')
+    if n_repeats == 1:
+        return StratifiedKFold(n_splits=N_SPLITS, shuffle=True, random_state=seed)
+    return RepeatedStratifiedKFold(n_splits=N_SPLITS, n_repeats=n_repeats, random_state=seed)
