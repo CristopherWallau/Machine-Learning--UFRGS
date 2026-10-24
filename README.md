@@ -1,12 +1,12 @@
 # Aprendizado de Máquina — UFRGS · INF01017
 
-Projeto prático de modelagem preditiva: caracterizar um problema de classificação e comparar classificadores por spot-checking. O código reutilizável para execução pelo terminal e testes fica em `src/`; o notebook incorpora cópias locais das funções necessárias em células de apoio junto às seções onde são usadas, para poder ser executado sem importar módulos do repositório. Os testes ficam em `tests/`.
+Projeto prático de modelagem preditiva: caracterizar um problema de classificação e comparar classificadores por spot-checking. As implementações ficam em `src/`; o notebook importa e chama essas funções diretamente, compartilhando o mesmo código com o terminal e os testes em `tests/`.
 
 ## Problema e estado
 
 Dataset: **Mental Health and Burnout Prediction**. O target é classificação binária de alto risco: `Burnout_Risk == "High"` → 1; `Low` ou `Moderate` → 0. A classe 0 significa ausência de alto risco, não ausência de burnout. O arquivo não contém diagnóstico binário. A equipe ainda deve documentar fonte original, licença, coleta e significado das escalas.
 
-A caracterização, EDA, pré-processamento, spot-checking e avaliação final estão reunidos por seções em `notebooks/Main_Notebook.ipynb`. As funções estão copiadas para células de suporte junto das seções em que são usadas; em execução, o notebook só depende dos pacotes instalados e do CSV. São comparados Regressão Logística, Random Forest, k-NN, MLPClassifier e SVC RBF. As três etapas do trabalho-01 estão concluídas e integradas. O CSV está disponível localmente em `data/raw/`, mas não é versionado. O notebook preserva as saídas existentes da EDA; execute as seções de modelagem para obter os resultados atualizados.
+A caracterização, EDA, pré-processamento, spot-checking e avaliação final estão reunidos por seções em `notebooks/Main_Notebook.ipynb`. As funções são importadas de `src/`; mantenha o notebook dentro do repositório com os pacotes e o CSV disponíveis. São comparados Regressão Logística, Random Forest, k-NN, MLPClassifier e SVC RBF. As três etapas do trabalho-01 estão concluídas e integradas. O CSV está disponível localmente em `data/raw/`, mas não é versionado. O notebook preserva as saídas existentes da EDA; execute as seções de modelagem para obter os resultados atualizados.
 
 O protocolo reserva 20% para teste estratificado e aplica nos 80% restantes validação cruzada estratificada de 5 folds × 3 repetições. `average_precision` é a métrica principal; precision, recall, F1, balanced accuracy e ROC-AUC são complementares. O teste é avaliado uma vez, após a seleção por CV. Imputação, padronização e one-hot ficam dentro do `Pipeline` e são ajustados em cada fold.
 
@@ -25,7 +25,7 @@ tests/
 data/raw/                 # CSV original local, não versionado
 docs/                     # enunciado e template locais, não versionados
 scripts/build_notebook.py # regenera o notebook completo
-scripts/sync_notebook.py  # sincroniza preprocessing e spot-checking preservando a EDA
+scripts/sync_notebook.py  # migra versoes antigas para imports preservando a EDA
 requirements.txt
 ```
 
@@ -56,9 +56,9 @@ python -m src.spot_checking
 
 Tabelas e métricas são apresentadas no notebook ou terminal; não são exportadas automaticamente para arquivos. SVC RBF e k-NN podem levar tempo nesta escala. Os dados permanecem na proporção original, sem reamostragem ou ajuste de limiar.
 
-Para atualizar apenas as implementações de pré-processamento e spot-checking com as versões de `src/`, execute `python scripts/sync_notebook.py`. Esse comando preserva as demais células e as saídas existentes da EDA. Depois, reinicie o kernel e execute o notebook em ordem para atualizar os resultados.
+O notebook chama `split` e `make_preprocessor` de `src.preprocessing`, e `run_cross_validation` e `evaluate_holdout` de `src.spot_checking`. Alterações nesses módulos passam a ser usadas após reiniciar o kernel e executar as células novamente. Não é necessário copiar ou sincronizar as implementações. Execute o notebook dentro do repositório; para usá-lo no Colab, disponibilize também a pasta `src/` e execute a partir da raiz do projeto.
 
-Para regenerar o notebook completo: `python scripts/build_notebook.py`. Durante a geração, o script lê as implementações em `src/` e as copia para células locais organizadas por assunto; o notebook resultante não as importa ao executar. O comando sobrescreve `notebooks/Main_Notebook.ipynb`; preserve antes quaisquer edições manuais feitas diretamente no notebook.
+Para regenerar o notebook completo: `python scripts/build_notebook.py`. O script gera células com imports dos módulos de `src/`. O comando sobrescreve `notebooks/Main_Notebook.ipynb`; preserve antes quaisquer edições manuais feitas diretamente no notebook. O script `scripts/sync_notebook.py` serve apenas para migrar versões antigas com código embutido para imports, preservando as saídas da EDA.
 
 ## Decisões e limitações
 

@@ -1,10 +1,10 @@
 """Gerar a estrutura do notebook. A análise é executada no próprio notebook."""
-import ast
 import sys
 import uuid
 from pathlib import Path
 
 import nbformat as nbf
+from sync_notebook import SETUP
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -21,26 +21,9 @@ def code(s):
     cells.append(cell)
 
 
-def embedded_source(module_path, functions=(), variables=(), include_imports=False):
-    """Copy selected definitions from src into generated notebook code cells."""
-    tree = ast.parse((ROOT / module_path).read_text(encoding='utf-8'))
-    selected = []
-    for node in tree.body:
-        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
-            continue
-        if isinstance(node, (ast.Import, ast.ImportFrom)):
-            if include_imports and not (isinstance(node, ast.ImportFrom) and (node.level or node.module == '__future__')):
-                selected.append(ast.unparse(node))
-            continue
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in functions:
-            selected.append(ast.unparse(node))
-            continue
-        if isinstance(node, (ast.Assign, ast.AnnAssign)):
-            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-            names = {target.id for target in targets if isinstance(target, ast.Name)}
-            if names & set(variables):
-                selected.append(ast.unparse(node))
-    return '\n\n'.join(selected)
+def module_imports(module_path, functions=(), variables=(), include_imports=False):
+    module = module_path.removesuffix('.py').replace('/', '.')
+    return f"from {module} import {', '.join((*variables, *functions))}"
 
 md('''# Modelagem preditiva de alto risco de burnout
 **INF01017 · UFRGS · Aprendizado de Máquina**
@@ -54,17 +37,18 @@ Este notebook único reúne as três etapas do trabalho-01: caracterização e E
 **Target aprovado:** `Burnout_Binary = 1` se `Burnout_Risk == "High"`; `0` para `Low` ou `Moderate`. Classe 0 significa ausência de **alto risco**, não ausência de burnout.
 ''')
 code('''%pip install "pandas>=2.2,<4" "numpy>=2,<3" "altair>=6,<7" "scikit-learn>=1.6,<2" "ipykernel>=6,<8" "nbformat>=5,<6" "nbclient>=0.10,<1"''')
-md('''### Implementação embutida: target e descrição das variáveis
-As funções abaixo são cópias locais do projeto; esta versão do notebook não importa código de `src/`.''')
-code(embedded_source(
+code(SETUP)
+md('''### Funções do projeto
+Importadas diretamente dos módulos em `src/`.''')
+code(module_imports(
     'src/eda.py',
     functions=('make_target', 'dictionary', 'counts_chart'),
     variables=('SEED', 'POSITIVE_RISKS', 'EXCLUDED', 'DESCRIPTIONS'),
     include_imports=True,
 ))
-md('''### Implementação dos gráficos exploratórios
-Funções locais do projeto usadas nas seções de distribuições, dispersão, boxplots e associações.''')
-code(embedded_source(
+md('''### Funções do projeto
+Importadas diretamente dos módulos em `src/`.''')
+code(module_imports(
     'src/eda.py',
     functions=(
         'histograms', 'interactive_scatter', 'box_summary', 'boxplots',
@@ -144,9 +128,9 @@ display(counts_chart(y.astype(str), 'Target binário — arquivo completo'))''')
 md('''`Burnout_Score` é uma variável circular para esta tarefa: as faixas observadas reproduzem o rótulo. `Burnout_Risk` também não entra em X. `Person_ID` é identificador. Excluímos conservadoramente `Mental_Health_Status` e `AI_Wellness_Recommendation` porque sua geração e disponibilidade no momento da predição são desconhecidas; isso não prova vazamento nessas duas colunas. As demais features continuam candidatas, condicionadas à confirmação da temporalidade na fonte.''')
 md('''## 3. Reserva do teste e conjunto exploratório
 Holdout estratificado 80/20 com seed 42. As mesmas partições devem ser reutilizadas pela equipe. Caso a fonte revele pessoas repetidas ou ordem temporal, revisar o protocolo para divisão por grupo/tempo. Nenhuma imputação ou padronização precede a divisão.''')
-md('''### Implementação da divisão e do pré-processamento
-Rotinas copiadas para este notebook; cada transformação continua sendo ajustada dentro do fold.''')
-code(embedded_source(
+md('''### Funções do projeto
+Importadas diretamente dos módulos em `src/`.''')
+code(module_imports(
     'src/preprocessing.py',
     functions=('split', 'make_preprocessor', 'make_pipeline', 'make_cv'),
     variables=('TEST_SIZE', 'N_SPLITS'),
@@ -189,9 +173,9 @@ Escolha as features nos seletores **Eixo X** e **Eixo Y**. As cores distinguem a
 A dispersão usa uma amostra de aproximadamente 4.000 registros, proporcional por classe e com seed 42, para manter a interação fluida. Apenas pontos com nulos nos dois eixos escolhidos são omitidos, sem imputação ou remoção do dataset original. A contagem no título é o tamanho da amostra antes desse filtro. Sobreposição pode ocultar pontos: a dispersão permite explorar relações, mas não substitui a análise de distribuição.
 
 Boxplots são calculados em pandas com todo o treino: caixa Q1–Q3, mediana e whiskers até valores dentro de 1,5 IQR. A contagem de pontos fora dos whiskers aparece no tooltip/tabela; os pontos individuais são omitidos para manter o notebook leve.''')
-md('''### Implementação dos gráficos exploratórios
-Funções autocontidas para dispersão, boxplots, correlações e taxas categóricas.''')
-code(embedded_source(
+md('''### Funções do projeto
+Importadas diretamente dos módulos em `src/`.''')
+code(module_imports(
     'src/eda.py',
     functions=(
         'histograms', 'interactive_scatter', 'box_summary', 'boxplots',
@@ -261,9 +245,9 @@ except ImportError as exc:
     display(Markdown(f'**Pré-processamento não validado neste ambiente.** Corrija a instalação de scikit-learn/SciPy antes do spot-checking. Erro: `{exc}`. A EDA independe deste ajuste.'))''')
 md('''## 9. Spot-checking dos classificadores
 Comparamos Regressão Logística, Random Forest, k-NN, MLPClassifier e SVC RBF nos mesmos 5 folds estratificados, com 3 repetições. Average precision (AP) é a métrica principal; precision, recall, F1, balanced accuracy e ROC-AUC são complementares. Imputação, escala e one-hot ficam dentro de cada Pipeline e fold.''')
-md('''### Implementação dos modelos e métricas
-Definições locais dos estimadores, validação cruzada repetida e avaliação isolada do teste.''')
-code(embedded_source(
+md('''### Funções do projeto
+Importadas diretamente dos módulos em `src/`.''')
+code(module_imports(
     'src/spot_checking.py',
     functions=('make_models', 'run_cross_validation', 'evaluate_holdout'),
     variables=('N_REPEATS', 'PRIMARY_METRIC', 'METRICS'),
