@@ -6,7 +6,7 @@ Projeto prático de modelagem preditiva: caracterizar um problema de classifica�
 
 Dataset: **Mental Health and Burnout Prediction**. O target é classificação binária de alto risco: `Burnout_Risk == "High"` → 1; `Low` ou `Moderate` → 0. A classe 0 significa ausência de alto risco, não ausência de burnout. O arquivo não contém diagnóstico binário. A equipe ainda deve documentar fonte original, licença, coleta e significado das escalas.
 
-A caracterização, EDA, pré-processamento, spot-checking e avaliação final estão reunidos por seções em `notebooks/Main_Notebook.ipynb`. As funções estão copiadas para células de suporte junto das seções em que são usadas; em execução, o notebook só depende dos pacotes instalados e do CSV. São comparados Regressão Logística, Random Forest, k-NN, MLPClassifier e SVC RBF. O T2 já foi concluído, conforme informado pela equipe. O CSV não está neste workspace; por isso não há resultados numéricos de execução nesta cópia do notebook.
+A caracterização, EDA, pré-processamento, spot-checking e avaliação final estão reunidos por seções em `notebooks/Main_Notebook.ipynb`. As funções estão copiadas para células de suporte junto das seções em que são usadas; em execução, o notebook só depende dos pacotes instalados e do CSV. São comparados Regressão Logística, Random Forest, k-NN, MLPClassifier e SVC RBF. As três etapas do trabalho-01 estão concluídas e integradas. O CSV está disponível localmente em `data/raw/`, mas não é versionado. O notebook preserva as saídas existentes da EDA; execute as seções de modelagem para obter os resultados atualizados.
 
 O protocolo reserva 20% para teste estratificado e aplica nos 80% restantes validação cruzada estratificada de 5 folds × 3 repetições. `average_precision` é a métrica principal; precision, recall, F1, balanced accuracy e ROC-AUC são complementares. O teste é avaliado uma vez, após a seleção por CV. Imputação, padronização e one-hot ficam dentro do `Pipeline` e são ajustados em cada fold.
 
@@ -24,11 +24,12 @@ tests/
   test_spot_checking.py
 data/raw/                 # CSV original local, não versionado
 docs/                     # enunciado e template locais, não versionados
-scripts/build_notebook.py # regenera o notebook de EDA
+scripts/build_notebook.py # regenera o notebook completo
+scripts/sync_notebook.py  # sincroniza preprocessing e spot-checking preservando a EDA
 requirements.txt
 ```
 
-O T2 está concluído. A documentação do projeto fica centralizada neste README.
+A documentação do trabalho-01 fica centralizada neste README.
 
 ## Preparar e executar
 
@@ -55,7 +56,9 @@ python -m src.spot_checking
 
 Tabelas e métricas são apresentadas no notebook ou terminal; não são exportadas automaticamente para arquivos. SVC RBF e k-NN podem levar tempo nesta escala. Os dados permanecem na proporção original, sem reamostragem ou ajuste de limiar.
 
-Para regenerar o notebook: `python scripts/build_notebook.py`. Durante a geração, o script lê as implementações em `src/` e as copia para células locais organizadas por assunto; o notebook resultante não as importa ao executar. O comando sobrescreve `notebooks/Main_Notebook.ipynb`; preserve antes quaisquer edições manuais feitas diretamente no notebook.
+Para atualizar apenas as implementações de pré-processamento e spot-checking com as versões de `src/`, execute `python scripts/sync_notebook.py`. Esse comando preserva as demais células e as saídas existentes da EDA. Depois, reinicie o kernel e execute o notebook em ordem para atualizar os resultados.
+
+Para regenerar o notebook completo: `python scripts/build_notebook.py`. Durante a geração, o script lê as implementações em `src/` e as copia para células locais organizadas por assunto; o notebook resultante não as importa ao executar. O comando sobrescreve `notebooks/Main_Notebook.ipynb`; preserve antes quaisquer edições manuais feitas diretamente no notebook.
 
 ## Decisões e limitações
 
@@ -63,7 +66,7 @@ Para regenerar o notebook: `python scripts/build_notebook.py`. Durante a geraç�
 - `Burnout_Score` reproduz o rótulo por faixas e é excluído. Também são excluídos o identificador e o target original. `Mental_Health_Status` e `AI_Wellness_Recommendation` são excluídos conservadoramente porque sua temporalidade é desconhecida.
 - A EDA detalhada usa o treino. A dispersão interativa usa amostra proporcional de até 4.000 registros para visualização; tabelas e outros gráficos usam o treino completo.
 - As análises descrevem apenas este arquivo e não estabelecem causalidade ou validade clínica. Temporalidade, independência dos registros e construção das escalas precisam ser confirmadas na fonte.
-- Pendências da entrega: fonte e licença do dataset, confirmação da disponibilidade temporal das features, identificação do grupo, link Colab e declaração de apoio de IA conforme o enunciado. O T2 está concluído.
+- Pendências da entrega: fonte e licença do dataset, confirmação da disponibilidade temporal das features, identificação do grupo, link Colab e declaração de apoio de IA conforme o enunciado.
 
 ## Testes
 

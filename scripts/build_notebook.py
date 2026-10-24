@@ -49,7 +49,7 @@ Pergunta: é possível identificar registros classificados como de **alto risco 
 
 Unidade de análise: um registro identificado por `Person_ID`; confirmar na documentação da fonte se representa uma pessoa real ou um perfil sintético. A origem, licença, processo de coleta e validade das escalas **não constam dos arquivos recebidos** e precisam ser preenchidos no relatório. Não inferimos diagnóstico nem causalidade.
 
-Este notebook único reúne caracterização, EDA, pré-processamento, spot-checking e avaliação final, organizados em seções. O T2 já foi concluído pela equipe.
+Este notebook único reúne as três etapas do trabalho-01: caracterização e EDA, pré-processamento e spot-checking, incluindo avaliação final.
 
 **Target aprovado:** `Burnout_Binary = 1` se `Burnout_Risk == "High"`; `0` para `Low` ou `Moderate`. Classe 0 significa ausência de **alto risco**, não ausência de burnout.
 ''')
@@ -102,7 +102,8 @@ if not CSV_PATH.exists():
     ZIP_PATH.unlink()
 
 print(f"CSV pronto: {CSV_PATH}")''')
-code('''import hashlib
+code('''from IPython.display import Markdown
+import hashlib
 import importlib.metadata
 import platform
 
@@ -297,7 +298,7 @@ text = f"""### Síntese da EDA
 - Scores emocionais apresentam forte redundância: a correlação de Pearson entre ansiedade e estabilidade emocional é **{corr.loc['Anxiety_Score','Emotional_Stability']:.3f}**. Revisar construção dos scores e sua disponibilidade temporal. `Chronic_Stress` também apresenta forte separação entre classes; confirmar se é entrada independente ou derivada da mesma regra do target.
 - As escalas diferem bastante (renda, horas e scores): padronizar beneficia métodos por distância e margem. Distribuições e outliers devem ser avaliados no contexto; não há remoção automática por IQR.
 - Spot-checking: o maior AP médio na validação foi do **{best_model['model']}** (AP = {best_model['average_precision_mean']:.3f} ± {best_model['average_precision_std']:.3f}); no teste reservado, AP = **{test_metrics['average_precision']:.3f}**.
-- O T2 está concluído; interpretar os resultados sem alegações de causalidade ou validade clínica.
+- As três etapas do trabalho-01 estão concluídas; interpretar os resultados sem alegações de causalidade ou validade clínica.
 - Sem documentação de coleta, temporalidade e geração, não é possível afirmar validade clínica, representatividade ou natureza real/sintética dos dados.
 
 ### Pendências da entrega
