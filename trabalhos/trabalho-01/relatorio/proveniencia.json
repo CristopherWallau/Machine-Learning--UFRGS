@@ -1,0 +1,14 @@
+{
+  "notebook": "notebooks\\Main_Notebook.ipynb",
+  "sha256_notebook": "a611136cb01fcc17292d0b346130bf56a1616bd945f2eaced5cd6bf46fb1b3c3",
+  "origem": "saídas salvas; sem reexecução",
+  "modelos": 7,
+  "metricas_teste": {
+    "average_precision": 0.915143,
+    "precision": 0.832611,
+    "recall": 0.780203,
+    "f1": 0.805556,
+    "balanced_accuracy": 0.870861,
+    "roc_auc": 0.975919
+  }
+}
