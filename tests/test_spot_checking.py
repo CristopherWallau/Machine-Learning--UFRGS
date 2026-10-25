@@ -31,8 +31,8 @@ X_train, X_test, y_train, y_test = split(frame)
 
 fold_results, summary, models = run_cross_validation(X_train, y_train, n_repeats=3)
 
-assert len(models) == 5
-assert len(fold_results) == 5 * 5 * 3
+assert len(models) == 7
+assert len(fold_results) == 5 * 7 * 3
 assert summary.iloc[0]['average_precision_mean'] >= summary.iloc[-1]['average_precision_mean']
 assert summary['selected_by_average_precision'].sum() == 1
 assert {
@@ -49,4 +49,4 @@ _, test_metrics = evaluate_holdout(models[selected_name], X_train, y_train, X_te
 assert len(test_metrics) == 6
 assert all(0 <= score <= 1 for score in test_metrics.values())
 
-print('ok — cinco modelos, 15 folds pareados e métricas de teste verificadas')
+print('ok — sete modelos, 15 folds pareados e métricas de teste verificadas')

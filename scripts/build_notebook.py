@@ -1,19 +1,28 @@
-"""Gerar a estrutura do notebook. A análise é executada no próprio notebook."""
-import sys
+"""Gera o notebook autossuficiente do T1.
+
+`src/` continua sendo a fonte única do código. `embed` extrai por AST as
+definições pedidas (funções e constantes) e as escreve dentro das células,
+de modo que o notebook NÃO importa nada do repositório: só depende do
+dataset. Para mudar o código, edite `src/` e regenere o notebook.
+A análise é executada no próprio notebook.
+"""
+import ast
 import uuid
 from pathlib import Path
 
 import nbformat as nbf
-from sync_notebook import SETUP
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+SRC = ROOT / 'src'
 
-cells=[]
+cells = []
+
+
 def md(s):
     cell = nbf.v4.new_markdown_cell(s)
     cell.metadata.update({'id': uuid.uuid4().hex, 'language': 'markdown'})
     cells.append(cell)
+
 
 def code(s):
     cell = nbf.v4.new_code_cell(s)
@@ -21,9 +30,61 @@ def code(s):
     cells.append(cell)
 
 
-def module_imports(module_path, functions=(), variables=(), include_imports=False):
-    module = module_path.removesuffix('.py').replace('/', '.')
-    return f"from {module} import {', '.join((*variables, *functions))}"
+def embed(module, names, imports=''):
+    """Código-fonte das definições `names` de src/<module>.py, na ordem pedida.
+
+    Importações relativas (`from .x import ...`) não são copiadas: as
+    definições de que dependem já aparecem em células anteriores.
+    """
+    text = (SRC / f'{module}.py').read_text(encoding='utf-8')
+    found = {}
+    for node in ast.parse(text).body:
+        if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
+            key = node.name
+        elif isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name):
+            key = node.targets[0].id
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            key = node.target.id
+        else:
+            continue
+        if key in names:
+            found[key] = ast.get_source_segment(text, node)
+    missing = [name for name in names if name not in found]
+    if missing:
+        raise KeyError(f'{module}.py não define: {missing}')
+    body = '\n\n\n'.join(found[name] for name in names)
+    return (imports.strip() + '\n\n\n' if imports else '') + body
+
+
+SETUP = '''import altair as alt
+import numpy as np
+import pandas as pd
+from IPython.display import Markdown, display
+'''
+
+PREPROCESSING_IMPORTS = '''from sklearn.compose import ColumnTransformer
+from sklearn.impute import SimpleImputer
+from sklearn.model_selection import RepeatedStratifiedKFold, StratifiedKFold, train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder, StandardScaler'''
+
+SPOT_CHECKING_IMPORTS = '''from sklearn.base import clone
+from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import (
+    average_precision_score,
+    balanced_accuracy_score,
+    f1_score,
+    make_scorer,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+)
+from sklearn.model_selection import cross_validate
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.neural_network import MLPClassifier
+from sklearn.svm import SVC
+from sklearn.tree import DecisionTreeClassifier'''
 
 md('''# Modelagem preditiva de alto risco de burnout
 **INF01017 · UFRGS · Aprendizado de Máquina**
@@ -32,46 +93,33 @@ Pergunta: é possível identificar registros classificados como de **alto risco 
 
 Unidade de análise: um registro identificado por `Person_ID`; confirmar na documentação da fonte se representa uma pessoa real ou um perfil sintético. A origem, licença, processo de coleta e validade das escalas **não constam dos arquivos recebidos** e precisam ser preenchidos no relatório. Não inferimos diagnóstico nem causalidade.
 
-Este notebook único reúne as três etapas do trabalho-01: caracterização e EDA, pré-processamento e spot-checking, incluindo avaliação final.
+Este notebook é **autossuficiente**: todas as funções estão definidas nas células e a única dependência externa é o dataset (baixado na seção 1). Ele reúne as três etapas do trabalho: caracterização e EDA, pré-processamento e spot-checking, incluindo avaliação final.
 
 **Target aprovado:** `Burnout_Binary = 1` se `Burnout_Risk == "High"`; `0` para `Low` ou `Moderate`. Classe 0 significa ausência de **alto risco**, não ausência de burnout.
 ''')
-code('''%pip install "pandas>=2.2,<4" "numpy>=2,<3" "altair>=6,<7" "scikit-learn>=1.6,<2" "ipykernel>=6,<8" "nbformat>=5,<6" "nbclient>=0.10,<1"''')
+code('''%pip install -q "pandas>=2.2,<4" "numpy>=2,<3" "altair>=6,<7" "scikit-learn>=1.6,<2"''')
 code(SETUP)
-md('''### Funções do projeto
-Importadas diretamente dos módulos em `src/`.''')
-code(module_imports(
-    'src/eda.py',
-    functions=('make_target', 'dictionary', 'counts_chart'),
-    variables=('SEED', 'POSITIVE_RISKS', 'EXCLUDED', 'DESCRIPTIONS'),
-    include_imports=True,
+md('''### Funções da EDA
+Definições do alvo, do dicionário de dados e dos gráficos usados nas seções seguintes.''')
+code(embed(
+    'eda',
+    ['SEED', 'POSITIVE_RISKS', 'EXCLUDED', 'DESCRIPTIONS',
+     'make_target', 'dictionary', 'counts_chart'],
 ))
-md('''### Funções do projeto
-Importadas diretamente dos módulos em `src/`.''')
-code(module_imports(
-    'src/eda.py',
-    functions=(
-        'histograms', 'interactive_scatter', 'box_summary', 'boxplots',
-        'correlation_chart', 'categorical_rates', 'rate_chart',
-    ),
+code(embed(
+    'eda',
+    ['histograms', 'interactive_scatter', 'box_summary', 'boxplots',
+     'correlation_chart', 'categorical_rates', 'rate_chart'],
 ))
 md('''## 1. Ambiente e carregamento
-Os pacotes são instalados diretamente no kernel pela primeira célula, com as versões declaradas no projeto. O dataset público é [Mental Health and Burnout Prediction](https://www.kaggle.com/datasets/mobeenfatimah/mental-health-and-burnout-prediction-dataset). A célula Python seguinte cria `data/raw` se necessário, baixa o ZIP da API do Kaggle e extrai o CSV para `data/raw/mental_health_burnout_prediction_dataset.csv`. Se o CSV já existir, o download é pulado.''')
-md('''Comando equivalente no terminal, a partir da raiz do repositório (o diretório de saída precisa existir):
+Os pacotes são instalados diretamente no kernel pela primeira célula, com as versões declaradas. O dataset público é [Mental Health and Burnout Prediction](https://www.kaggle.com/datasets/mobeenfatimah/mental-health-and-burnout-prediction-dataset). A célula Python seguinte cria `data/raw` se necessário, baixa o ZIP da API do Kaggle e extrai o CSV para `data/raw/mental_health_burnout_prediction_dataset.csv`. Se o CSV já existir, o download é pulado.
 
-```bash
-mkdir -p data/raw
-curl -L --fail -o data/raw/mental-health-and-burnout-prediction-dataset.zip https://www.kaggle.com/api/v1/datasets/download/mobeenfatimah/mental-health-and-burnout-prediction-dataset
-```
-
-Se o Kaggle negar o download, autentique-se/aceite as condições do dataset ou baixe o ZIP pelo navegador e coloque-o no caminho indicado; depois execute a célula de download/extração.''')
+Se o Kaggle negar o download (por exemplo, por exigir autenticação), baixe o ZIP pelo navegador, extraia o CSV e coloque-o em `data/raw/mental_health_burnout_prediction_dataset.csv`. No Colab, use o painel de arquivos; depois execute a célula de carregamento.''')
 code('''from pathlib import Path
 from zipfile import ZipFile
 import subprocess
 
-WORK_DIR = Path.cwd()
-ROOT = WORK_DIR.parent if WORK_DIR.name == 'notebooks' else WORK_DIR
-
+ROOT = Path.cwd()
 DATA_DIR = ROOT / "data/raw"
 CSV_PATH = DATA_DIR / "mental_health_burnout_prediction_dataset.csv"
 ZIP_PATH = DATA_DIR / "mental-health-and-burnout-prediction-dataset.zip"
@@ -86,8 +134,7 @@ if not CSV_PATH.exists():
     ZIP_PATH.unlink()
 
 print(f"CSV pronto: {CSV_PATH}")''')
-code('''from IPython.display import Markdown
-import hashlib
+code('''import hashlib
 import importlib.metadata
 import platform
 
@@ -127,14 +174,15 @@ display(counts_chart(df.Burnout_Risk, 'Risco original — arquivo completo'))
 display(counts_chart(y.astype(str), 'Target binário — arquivo completo'))''')
 md('''`Burnout_Score` é uma variável circular para esta tarefa: as faixas observadas reproduzem o rótulo. `Burnout_Risk` também não entra em X. `Person_ID` é identificador. Excluímos conservadoramente `Mental_Health_Status` e `AI_Wellness_Recommendation` porque sua geração e disponibilidade no momento da predição são desconhecidas; isso não prova vazamento nessas duas colunas. As demais features continuam candidatas, condicionadas à confirmação da temporalidade na fonte.''')
 md('''## 3. Reserva do teste e conjunto exploratório
-Holdout estratificado 80/20 com seed 42. As mesmas partições devem ser reutilizadas pela equipe. Caso a fonte revele pessoas repetidas ou ordem temporal, revisar o protocolo para divisão por grupo/tempo. Nenhuma imputação ou padronização precede a divisão.''')
-md('''### Funções do projeto
-Importadas diretamente dos módulos em `src/`.''')
-code(module_imports(
-    'src/preprocessing.py',
-    functions=('split', 'make_preprocessor', 'make_pipeline', 'make_cv'),
-    variables=('TEST_SIZE', 'N_SPLITS'),
-    include_imports=True,
+Holdout estratificado 80/20 com seed 42. As mesmas partições devem ser reutilizadas pela equipe. Caso a fonte revele pessoas repetidas ou ordem temporal, revisar o protocolo para divisão por grupo/tempo. Nenhuma imputação ou padronização precede a divisão.
+
+### Funções de pré-processamento
+Divisão, transformação por tipo de coluna e validação cruzada estratificada. O transformador nunca é ajustado fora de um fold.''')
+code(embed(
+    'preprocessing',
+    ['TEST_SIZE', 'N_SPLITS', 'ORDINAL', 'split', 'make_preprocessor',
+     'make_pipeline', 'make_cv'],
+    imports=PREPROCESSING_IMPORTS,
 ))
 code('''X_train, X_test, y_train, y_test = split(df)
 train_idx, test_idx = X_train.index, X_test.index
@@ -173,15 +221,6 @@ Escolha as features nos seletores **Eixo X** e **Eixo Y**. As cores distinguem a
 A dispersão usa uma amostra de aproximadamente 4.000 registros, proporcional por classe e com seed 42, para manter a interação fluida. Apenas pontos com nulos nos dois eixos escolhidos são omitidos, sem imputação ou remoção do dataset original. A contagem no título é o tamanho da amostra antes desse filtro. Sobreposição pode ocultar pontos: a dispersão permite explorar relações, mas não substitui a análise de distribuição.
 
 Boxplots são calculados em pandas com todo o treino: caixa Q1–Q3, mediana e whiskers até valores dentro de 1,5 IQR. A contagem de pontos fora dos whiskers aparece no tooltip/tabela; os pontos individuais são omitidos para manter o notebook leve.''')
-md('''### Funções do projeto
-Importadas diretamente dos módulos em `src/`.''')
-code(module_imports(
-    'src/eda.py',
-    functions=(
-        'histograms', 'interactive_scatter', 'box_summary', 'boxplots',
-        'correlation_chart', 'categorical_rates', 'rate_chart',
-    ),
-))
 code('''scatter = interactive_scatter(X_train, numeric, y_train)
 display(scatter)
 ''')
@@ -225,7 +264,9 @@ md('''## 8. Balanceamento e preparação para o spot-checking
 Examinar prevalência antes de escolher estratégia. Não reamostrar o conjunto inteiro. Como protocolo inicial, manter a distribuição original e usar estratificação; qualquer reamostragem futura deve ocorrer apenas no treino de cada fold.
 
 Pré-processamento: mediana nas numéricas, moda nas categóricas e padronização das numéricas. Escolaridade, frequência de exercício, qualidade do sono, nível de estresse e rede de apoio têm ordem natural e recebem codificação ordinal padronizada; as demais categóricas usam one-hot com categorias desconhecidas ignoradas, e variáveis Yes/No viram uma única coluna. Isso reduz a matriz de 106 para 85 colunas sem perda de average precision em validação cruzada. Transformações adicionais não se justificam nos dados: as numéricas são limitadas e quase simétricas (|assimetria| < 0,3), sem caudas para log ou tratamento de outliers, e a taxa de alto risco entre registros com nulo fica dentro da variação amostral da taxa geral, então indicadores de ausência não acrescentam sinal. O encoder produz uma matriz densa; observar memória caso a cardinalidade aumente. A padronização também beneficia o treinamento do MLP. O transformer abaixo não é ajustado: deve ficar em `Pipeline([('prep', make_preprocessor(X_train)), ('model', modelo)])` durante a validação cruzada. Ajustar previamente no treino inteiro antes do CV também causaria vazamento entre folds.''')
-code('''balance = y_train.value_counts().sort_index().rename_axis('classe').reset_index(name='n')
+code('''from sklearn.base import clone
+
+balance = y_train.value_counts().sort_index().rename_axis('classe').reset_index(name='n')
 balance['percentual'] = 100*balance.n/len(y_train)
 display(balance)
 display({'razao_majoritaria_minoritaria': balance.n.max()/balance.n.min(),
@@ -235,7 +276,6 @@ try:
     preprocessor = make_preprocessor(X_train)
     display(preprocessor)
     # Validação de integração apenas no treino, sem ajustar no teste.
-    from sklearn.base import clone
     probe = clone(preprocessor).fit_transform(X_train)
     assert probe.shape[0] == len(X_train) and np.isfinite(probe).all()
     display({'shape_transformada_treino':probe.shape})
@@ -244,59 +284,103 @@ except ImportError as exc:
     preprocessor = None
     display(Markdown(f'**Pré-processamento não validado neste ambiente.** Corrija a instalação de scikit-learn/SciPy antes do spot-checking. Erro: `{exc}`. A EDA independe deste ajuste.'))''')
 md('''## 9. Spot-checking dos classificadores
-Comparamos Regressão Logística, Random Forest, k-NN, MLPClassifier e SVC RBF nos mesmos 5 folds estratificados, com 3 repetições. Average precision (AP) é a métrica principal; precision, recall, F1, balanced accuracy e ROC-AUC são complementares. Imputação, escala e one-hot ficam dentro de cada Pipeline e fold.''')
-md('''### Funções do projeto
-Importadas diretamente dos módulos em `src/`.''')
-code(module_imports(
-    'src/spot_checking.py',
-    functions=('make_models', 'run_cross_validation', 'evaluate_holdout'),
-    variables=('N_REPEATS', 'PRIMARY_METRIC', 'METRICS'),
-    include_imports=True,
+Comparamos Regressão Logística, Árvore de Decisão, Random Forest, HistGradientBoosting, k-NN, MLPClassifier e SVC RBF nos mesmos 5 folds estratificados, com 3 repetições. A seleção usa três métricas da classe alto risco:
+
+- **Average precision (AP), principal.** É a métrica `average_precision` do scikit-learn: um resumo da curva precisão-recall em que cada precisão é ponderada pelo ganho de recall do limiar (soma em degraus, sem interpolação linear). É frequentemente chamada de PR-AUC, mas não é a área calculada por trapézios (`auc(recall, precision)`). Avalia o ranqueamento de risco sem depender de limiar e é adequada com classes desbalanceadas; a referência de um classificador aleatório é a prevalência da classe positiva.
+- **Recall.** Deixar de identificar alto risco é o erro mais custoso neste contexto.
+- **Precision.** Impede escolher um modelo que simplesmente marca todos como alto risco.
+
+F1, balanced accuracy e ROC-AUC ficam como apoio. Recall e precision usam o limiar padrão de cada modelo, não um ponto de operação clínico.
+
+**Regra de seleção, definida antes de olhar o teste:** ordenar por AP média; são finalistas os modelos com AP dentro de 1 desvio padrão da melhor; entre eles escolhe-se o maior recall e, em caso de empate, a maior precision. Os 3 primeiros do ranking por AP são apontados como mais promissores. Imputação, escala e one-hot ficam dentro de cada Pipeline e fold.
+
+### Funções do spot-checking
+Modelos, validação cruzada pareada, regra de seleção e avaliação no teste.''')
+code(embed(
+    'spot_checking',
+    ['N_REPEATS', 'PRIMARY_METRIC', 'METRICS', 'DECISION_METRICS', 'TOLERANCE_STDS',
+     'make_models', 'run_cross_validation', 'rank_models', 'evaluate_holdout'],
+    imports=SPOT_CHECKING_IMPORTS,
 ))
 code('''fold_results, summary, models = run_cross_validation(
     X_train, y_train, n_repeats=N_REPEATS, seed=SEED
 )
-display(fold_results)
-display(summary)''')
+ranking, selected_name = rank_models(summary)
+decision_cols = ['rank_ap', 'model'] + [
+    f'{m}_{s}' for m in DECISION_METRICS for s in ('mean', 'std')
+] + ['finalista', 'selecionado']
+display(ranking[decision_cols])
+display(Markdown('**Top 3 por AP (candidatos ao T2):** ' + ', '.join(ranking.head(3)['model'])))
+display(summary)  # inclui F1, balanced accuracy, ROC-AUC e tempos
+
+long = fold_results.melt(id_vars='model', value_vars=list(DECISION_METRICS),
+                         var_name='metrica', value_name='valor')
+display(alt.Chart(long).mark_boxplot().encode(
+    x=alt.X('valor:Q', title=None, scale=alt.Scale(zero=False)),
+    y=alt.Y('model:N', sort=ranking['model'].tolist(), title=None),
+    color=alt.Color('model:N', legend=None),
+).properties(width=220, height=200).facet(
+    column=alt.Column('metrica:N', sort=list(DECISION_METRICS), title=None)
+).resolve_scale(x='independent'))''')
 md('''## 10. Avaliação final no teste reservado
-O modelo é escolhido pela maior média de AP na validação cruzada, reajustado em todo o treino e avaliado uma única vez no teste. As métricas do teste não são usadas para alterar a seleção.''')
-code('''selected_name = summary.iloc[0]['model']
-fitted_model, test_metrics = evaluate_holdout(
+O modelo é escolhido pela regra da seção 9 (AP como critério principal, com recall e precision para desempate entre finalistas), reajustado em todo o treino e avaliado uma única vez no teste. As métricas do teste não são usadas para alterar a seleção.''')
+code('''fitted_model, test_metrics = evaluate_holdout(
     models[selected_name], X_train, y_train, X_test, y_test
 )
-print(f'Modelo selecionado por AP: {selected_name}')
+print(f'Modelo selecionado: {selected_name}')
 display(pd.Series(test_metrics, name='teste').to_frame())''')
-md('''## 11. Conclusões e síntese dos resultados
-As conclusões são recalculadas a partir do arquivo e do treino. Interpretar as métricas em conjunto e complementar a análise com a documentação da fonte.''')
+md('''## 11. Síntese dos resultados
+A tabela abaixo é calculada a partir dos dados e dos resultados executados acima. A interpretação que vem depois deve ser redigida pelo grupo à luz desses números.''')
 code('''top = target_corr.iloc[0]
-worst = missing.sort_values('percentual',ascending=False).iloc[0]
-best_model = summary.iloc[0]
-text = f"""### Síntese da EDA
-- O arquivo contém **{len(df):,} registros e {df.shape[1]} colunas**; o protocolo mantém **{X_train.shape[1]} features candidatas**, antes do one-hot.
-- Alto risco representa **{y.mean():.2%}** do arquivo. No treino, a razão entre classes é **{balance.n.max()/balance.n.min():.2f}:1**; acurácia isolada pode favorecer a classe majoritária.
-- Há **{df.isna().sum().sum():,} células ausentes** no arquivo. No treino, a maior ausência é em **{worst.feature} ({worst.percentual:.2f}%)**; imputação por fold preserva registros sem contaminar a avaliação.
-- Foram observadas **{df.duplicated().sum()} duplicatas completas** e **{df.drop(columns='Person_ID').duplicated().sum()} duplicatas sem identificador**. Isso não comprova independência entre pessoas.
-- A concordância entre risco e faixas do score é **{(rule == df.Burnout_Risk).mean():.2%}**. Excluir o score é essencial para evitar uma tarefa circular.
-- A maior associação linear absoluta entre feature numérica candidata e target no treino foi **{top.feature} (r = {top.r:.3f})**. O ranking é exploratório, não uma seleção automática de variáveis.
-- A matriz de Pearson usa **{len(correlation_data):,} registros completos do treino**, após remover duplicatas sem considerar o identificador e linhas com nulos nas features numéricas. Essa exclusão é exclusiva desta análise e pode introduzir viés de seleção.
-- Scores emocionais apresentam forte redundância: a correlação de Pearson entre ansiedade e estabilidade emocional é **{corr.loc['Anxiety_Score','Emotional_Stability']:.3f}**. Revisar construção dos scores e sua disponibilidade temporal. `Chronic_Stress` também apresenta forte separação entre classes; confirmar se é entrada independente ou derivada da mesma regra do target.
-- As escalas diferem bastante (renda, horas e scores): padronizar beneficia métodos por distância e margem. Distribuições e outliers devem ser avaliados no contexto; não há remoção automática por IQR.
-- Spot-checking: o maior AP médio na validação foi do **{best_model['model']}** (AP = {best_model['average_precision_mean']:.3f} ± {best_model['average_precision_std']:.3f}); no teste reservado, AP = **{test_metrics['average_precision']:.3f}**.
-- As três etapas do trabalho-01 estão concluídas; interpretar os resultados sem alegações de causalidade ou validade clínica.
-- Sem documentação de coleta, temporalidade e geração, não é possível afirmar validade clínica, representatividade ou natureza real/sintética dos dados.
+worst = missing.sort_values('percentual', ascending=False).iloc[0]
+ap_leader = ranking.iloc[0]
+selected = ranking.query('selecionado').iloc[0]
+facts = pd.DataFrame([
+    ('Registros / colunas', f'{len(df):,} / {df.shape[1]}'),
+    ('Features candidatas (antes do one-hot)', X_train.shape[1]),
+    ('Prevalência de alto risco (arquivo)', f'{y.mean():.2%}'),
+    ('Razão entre classes (treino)', f'{balance.n.max() / balance.n.min():.2f}:1'),
+    ('Células ausentes (arquivo)', f'{df.isna().sum().sum():,}'),
+    ('Maior ausência no treino', f'{worst.feature} ({worst.percentual:.2f}%)'),
+    ('Duplicatas completas / sem ID',
+     f'{df.duplicated().sum()} / {df.drop(columns="Person_ID").duplicated().sum()}'),
+    ('Concordância risco x faixas do score', f'{(rule == df.Burnout_Risk).mean():.2%}'),
+    ('Maior |r| feature-target (treino)', f'{top.feature} (r = {top.r:.3f})'),
+    ('Registros na matriz de correlação', f'{len(correlation_data):,}'),
+    ('Maior AP média na CV',
+     f"{ap_leader['model']} ({ap_leader['average_precision_mean']:.3f} ± {ap_leader['average_precision_std']:.3f})"),
+    ('Modelo selecionado (AP + recall + precision)',
+     f"{selected['model']} (AP {selected['average_precision_mean']:.3f}, "
+     f"recall {selected['recall_mean']:.3f}, precision {selected['precision_mean']:.3f})"),
+    ('Teste reservado: AP / recall / precision',
+     f"{test_metrics['average_precision']:.3f} / {test_metrics['recall']:.3f} / {test_metrics['precision']:.3f}"),
+], columns=['item', 'valor']).astype({'valor': str})
+display(facts)''')
+md('''### Interpretação (preencher após executar)
+- **Modelos mais promissores (top 3 por AP) e por quê:**
+- **Padrões e diferenças entre os modelos** (ex.: lineares vs. não lineares, árvore sem poda vs. ensembles, variância entre folds):
+- **O que os resultados sugerem sobre os dados** (verifique antes nas tabelas e gráficos das seções 5 a 7, por exemplo redundância entre scores emocionais e a separação de `Chronic_Stress`):
+- **Modelos escolhidos para o T2 e justificativa:**
+- **Limitações:** sem documentação de coleta, temporalidade e geração, não há validade clínica, representatividade nem natureza real/sintética confirmadas. Recall e precision usam o limiar padrão de cada modelo. Não há alegação de causalidade.
 
 ### Pendências da entrega
 1. Registrar URL original, autor, licença, data de acesso e significado oficial das escalas.
-2. Confirmar disponibilidade das features no momento de predição e revisar possíveis proxies do target.
-3. Preencher identificação do grupo, link Colab e seções do template; declarar o apoio de IA conforme o enunciado.
-"""
-display(Markdown(text))
-''')
+2. Confirmar a disponibilidade das features no momento da predição e revisar possíveis proxies do target.
+3. Preencher identificação do grupo, link do Colab e seções do template; declarar o apoio de IA conforme o enunciado.''')
 md('''## 12. Referências e transparência
 - Enunciado local: `docs/T1 - Enunciado.pdf`.
 - Template local: `docs/T1_Template_Spot-Check_Summary.docx.pdf`.
 - Dataset: arquivo fornecido pela equipe; **referência original a preencher**.
 - Bibliotecas: pandas, Altair e scikit-learn; versões registradas na primeira célula executada.
 - Apoio de IA: organização inicial do repositório, código da EDA e rascunho de interpretação elaborados com Codex. A equipe deve revisar, compreender e justificar as escolhas e conclusões antes da entrega.''')
-nb=nbf.v4.new_notebook(cells=cells,metadata={'kernelspec':{'display_name':'Python 3','language':'python','name':'python3'},'language_info':{'name':'python'}})
-nbf.write(nb, ROOT / 'notebooks' / 'Main_Notebook.ipynb')
+
+nb = nbf.v4.new_notebook(
+    cells=cells,
+    metadata={'kernelspec': {'display_name': 'Python 3', 'language': 'python', 'name': 'python3'},
+              'language_info': {'name': 'python'}},
+)
+nbf.validate(nb)
+out = ROOT / 'notebooks' / 'Main_Notebook.ipynb'
+out.parent.mkdir(exist_ok=True)
+nbf.write(nb, out)
+print(f'Notebook gerado: {out}')

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pandas as pd
 from sklearn.base import clone
-from sklearn.ensemble import RandomForestClassifier
+from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     average_precision_score,
@@ -22,6 +22,7 @@ from sklearn.neighbors import KNeighborsClassifier
 from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import Pipeline
 from sklearn.svm import SVC
+from sklearn.tree import DecisionTreeClassifier
 
 from .preprocessing import N_SPLITS, SEED, make_cv, make_pipeline, split
 
@@ -35,6 +36,10 @@ METRICS = {
     'balanced_accuracy': 'balanced_accuracy',
     'roc_auc': 'roc_auc',
 }
+# Métricas que decidem a escolha do modelo (AP é a principal).
+DECISION_METRICS = ('average_precision', 'recall', 'precision')
+# Finalistas: AP média até TOLERANCE_STDS desvios padrão abaixo da melhor.
+TOLERANCE_STDS = 1.0
 DATA_PATH = (
     Path(__file__).resolve().parents[1]
     / 'data'
@@ -44,10 +49,12 @@ DATA_PATH = (
 
 
 def make_models(features: pd.DataFrame, seed: int = SEED) -> dict[str, Pipeline]:
-    """Build five pipelines using the preprocessing API implemented in Part 2."""
+    """Build seven pipelines using the preprocessing API implemented in Part 2."""
     estimators = {
         'Regressão Logística': LogisticRegression(random_state=seed, max_iter=1000),
+        'Árvore de Decisão': DecisionTreeClassifier(random_state=seed),
         'Random Forest': RandomForestClassifier(random_state=seed, n_jobs=1),
+        'HistGradientBoosting': HistGradientBoostingClassifier(random_state=seed),
         'k-NN': KNeighborsClassifier(),
         'MLPClassifier': MLPClassifier(random_state=seed, max_iter=500),
         'SVC RBF': SVC(kernel='rbf', random_state=seed),
@@ -95,9 +102,26 @@ def run_cross_validation(
     summary.columns = [f'{metric}_{stat}' for metric, stat in summary.columns]
     timing = folds.groupby('model', sort=False)[['fit_time_seconds', 'score_time_seconds']].mean()
     summary = summary.join(timing).reset_index()
-    selected_name = summary.loc[summary['average_precision_mean'].idxmax(), 'model']
-    summary['selected_by_average_precision'] = summary['model'].eq(selected_name)
     return folds, summary.sort_values('average_precision_mean', ascending=False), models
+
+
+def rank_models(
+    summary: pd.DataFrame, tolerance_stds: float = TOLERANCE_STDS
+) -> tuple[pd.DataFrame, str]:
+    """Rank by AP; among models within `tolerance_stds` SD of the best AP,
+    pick the highest recall, then precision, then AP."""
+    ranked = summary.sort_values('average_precision_mean', ascending=False).reset_index(drop=True)
+    best = ranked.iloc[0]
+    cutoff = best['average_precision_mean'] - tolerance_stds * best['average_precision_std']
+    ranked['finalista'] = ranked['average_precision_mean'] >= cutoff
+    chosen = (
+        ranked[ranked['finalista']]
+        .sort_values(['recall_mean', 'precision_mean', 'average_precision_mean'], ascending=False)
+        .iloc[0]['model']
+    )
+    ranked['selecionado'] = ranked['model'].eq(chosen)
+    ranked.insert(0, 'rank_ap', range(1, len(ranked) + 1))
+    return ranked, chosen
 
 
 def evaluate_holdout(
@@ -136,14 +160,19 @@ def load_dataset(path: Path = DATA_PATH) -> tuple[pd.DataFrame, pd.DataFrame, pd
 def main() -> None:
     x_train, x_test, y_train, y_test = load_dataset()
     folds, summary, models = run_cross_validation(x_train, y_train)
+    ranking, selected_name = rank_models(summary)
     print(f'Validação: {N_SPLITS} folds x {N_REPEATS} repetições')
-    print(summary.to_string(index=False, float_format=lambda value: f'{value:.4f}'))
+    print(
+        ranking[
+            ['rank_ap', 'model', 'average_precision_mean', 'average_precision_std',
+             'recall_mean', 'precision_mean', 'finalista', 'selecionado']
+        ].to_string(index=False, float_format=lambda value: f'{value:.4f}')
+    )
     print(f'\nResultados por fold disponíveis em memória: {len(folds)} linhas')
     print(f'Prevalência positiva no treino: {y_train.mean():.3%}')
 
-    selected_name = summary.iloc[0]['model']
     _, test_metrics = evaluate_holdout(models[selected_name], x_train, y_train, x_test, y_test)
-    print(f'\nModelo selecionado por {PRIMARY_METRIC}: {selected_name}')
+    print(f'\nModelo selecionado (AP + recall + precision): {selected_name}')
     print('Avaliação única no holdout de teste:')
     print(pd.Series(test_metrics).to_string(float_format=lambda value: f'{value:.4f}'))
 
