@@ -1,19 +1,28 @@
 """Parte 2 — divisão, pré-processamento e pipeline.
 
 Nada é ajustado fora do fold: `make_pipeline` entrega estimadores prontos para
-`cross_validate`, com imputação, one-hot e escala ajustados em cada treino.
+`cross_validate`, com imputação, codificação e escala ajustadas em cada treino.
 """
 
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.model_selection import RepeatedStratifiedKFold, StratifiedKFold, train_test_split
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder, StandardScaler
 
 from .eda import EXCLUDED, SEED, make_target
 
 TEST_SIZE = 0.20
 N_SPLITS = 5
+
+# Escalas com ordem natural: one-hot descartaria a ordem e criaria colunas a mais.
+ORDINAL = {
+    'Education_Level': ['High School', 'Diploma', 'Bachelor', 'Master', 'PhD'],
+    'Exercise_Frequency': ['Never', 'Rarely', 'Weekly', 'Daily'],
+    'Sleep_Quality': ['Poor', 'Average', 'Good', 'Excellent'],
+    'Stress_Level': ['Low', 'Moderate', 'High'],
+    'Support_System': ['Poor', 'Average', 'Good', 'Excellent'],
+}
 
 
 def split(df):
@@ -24,20 +33,37 @@ def split(df):
 
 
 def make_preprocessor(X):
-    """ColumnTransformer não ajustado; tipos identificados por dtype de X."""
+    """ColumnTransformer não ajustado; numéricas por dtype, ordinais por `ORDINAL`."""
     numeric = X.select_dtypes(include='number').columns.tolist()
-    categorical = X.columns.difference(numeric).tolist()
+    ordinal = [column for column in ORDINAL if column in X.columns]
+    categorical = X.columns.difference(numeric + ordinal).tolist()
     numeric_steps = Pipeline(
         [('impute', SimpleImputer(strategy='median')), ('scale', StandardScaler())]
     )
+    # Escalado como as numéricas, para não pesar mais nas distâncias do k-NN e do SVC.
+    ordinal_steps = Pipeline(
+        [
+            ('impute', SimpleImputer(strategy='most_frequent')),
+            ('encode', OrdinalEncoder(categories=[ORDINAL[column] for column in ordinal])),
+            ('scale', StandardScaler()),
+        ]
+    )
+    # Variáveis Yes/No viram uma coluna só; a segunda seria redundante.
     categorical_steps = Pipeline(
         [
             ('impute', SimpleImputer(strategy='most_frequent')),
-            ('encode', OneHotEncoder(handle_unknown='ignore', sparse_output=False)),
+            (
+                'encode',
+                OneHotEncoder(handle_unknown='ignore', drop='if_binary', sparse_output=False),
+            ),
         ]
     )
     return ColumnTransformer(
-        [('numeric', numeric_steps, numeric), ('categorical', categorical_steps, categorical)]
+        [
+            ('numeric', numeric_steps, numeric),
+            ('ordinal', ordinal_steps, ordinal),
+            ('categorical', categorical_steps, categorical),
+        ]
     )
 
 
