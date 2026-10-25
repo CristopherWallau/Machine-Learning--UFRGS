@@ -20,6 +20,8 @@ df = pd.DataFrame(
         'Person_ID': range(N),
         'Age': rng.integers(18, 70, N).astype(float),
         'Country': rng.choice(['BR', 'US', 'PT'], N),
+        'Smoking': rng.choice(['No', 'Yes'], N),
+        'Stress_Level': rng.choice(['Low', 'Moderate', 'High'], N),
         'Burnout_Score': rng.integers(0, 100, N),
         'Mental_Health_Status': rng.choice(['A', 'B'], N),
         'AI_Wellness_Recommendation': rng.choice(['X', 'Y'], N),
@@ -45,6 +47,13 @@ assert matrix.shape[0] == len(X_train) and np.isfinite(matrix).all(), (
     'nulos sobraram após imputação'
 )
 assert abs(matrix[:, 0].mean()) < 1e-9, 'numéricas não foram padronizadas'
+
+# Age + Stress_Level ordinal + Smoking binário + Country com 3 categorias.
+assert matrix.shape[1] == 1 + 1 + 1 + 3, 'ordinal ou binária ganhou colunas a mais'
+names = clone(prep).fit(X_train).get_feature_names_out().tolist()
+stress = matrix[:, names.index('ordinal__Stress_Level')]
+levels = X_train['Stress_Level'].map({'Low': 0, 'Moderate': 1, 'High': 2})
+assert np.corrcoef(stress, levels)[0, 1] > 0.999, 'ordem Low < Moderate < High não preservada'
 
 # Categoria nunca vista no treino não pode quebrar a transformação do teste.
 unseen = X_test.copy()
