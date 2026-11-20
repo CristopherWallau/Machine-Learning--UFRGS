@@ -1,0 +1,308 @@
+TRATAMENTO ATUAL DAS VARIÁVEIS E DOS VALORES NULOS
+Documento de referência para planejar as alterações do T2.
+
+
+CONTAGEM DAS VARIÁVEIS
+As 39 variáveis abaixo correspondem às colunas além de Person_ID.
+Elas incluem o alvo Burnout_Risk. Não são 39 entradas do modelo:
+35 são usadas como preditoras, três são excluídas e uma define o alvo.
+Person_ID é a 40ª coluna e é explicado ao final.
+
+DETALHAMENTO DAS 39 VARIÁVEIS
+
+01. Age
+    Significado: Idade em anos.
+    Nulos no CSV: 250 (0.50%).
+    Tratamento: permanece numérica, sem discretização em faixas;
+    recebe StandardScaler após a imputação.
+    Nulos: preenchidos pela mediana desta variável no treino do fold.
+
+02. Gender
+    Significado: Gênero informado.
+    Nulos no CSV: 0 (0.00%).
+    Categorias observadas no CSV: Female, Male, Other.
+    Tratamento: one-hot; categorias sem ordem numérica imposta.
+    Nulos: preenchidos pela moda desta variável no treino do fold.
+
+03. Country
+    Significado: País.
+    Nulos no CSV: 0 (0.00%).
+    Categorias observadas no CSV: Australia, Brazil, Canada, China, Egypt, France, Germany, India, Indonesia, Italy, Japan, Malaysia, Mexico, Nigeria, Pakistan, Russia, Saudi Arabia, Singapore, South Africa, South Korea, Spain, Turkey, United Arab Emirates, United Kingdom, United States.
+    Tratamento: one-hot; categorias sem ordem numérica imposta.
+    Nulos: preenchidos pela moda desta variável no treino do fold.
+
+04. Occupation
+    Significado: Ocupação.
+    Nulos no CSV: 0 (0.00%).
+    Categorias observadas no CSV: Accountant, Business Owner, Chef, Civil Engineer, Data Scientist, Designer, Doctor, Farmer, Freelancer, HR Specialist, Lawyer, Marketing Manager, Nurse, Pilot, Police Officer, Researcher, Sales Executive, Software Engineer, Student, Teacher.
+    Tratamento: one-hot; categorias sem ordem numérica imposta.
+    Nulos: preenchidos pela moda desta variável no treino do fold.
+
+05. Education_Level
+    Significado: Escolaridade.
+    Nulos no CSV: 0 (0.00%).
+    Tratamento: codificação ordinal e depois StandardScaler.
+    Ordem: High School -> 0; Diploma -> 1; Bachelor -> 2; Master -> 3; PhD -> 4.
+    Nulos: preenchidos pela moda desta variável no treino do fold.
+
+06. Employment_Status
+    Significado: Situação de emprego.
+    Nulos no CSV: 0 (0.00%).
+    Categorias observadas no CSV: Employed, Self-Employed, Student, Unemployed.
+    Tratamento: one-hot; categorias sem ordem numérica imposta.
+    Nulos: preenchidos pela moda desta variável no treino do fold.
+
+07. Monthly_Income_USD
+    Significado: Renda mensal em USD.
+    Nulos no CSV: 1450 (2.90%).
+    Tratamento: permanece numérica, sem discretização em faixas;
+    recebe StandardScaler após a imputação.
+    Nulos: preenchidos pela mediana desta variável no treino do fold.
+
+08. Work_Hours_Per_Week
+    Significado: Horas de trabalho por semana.
+    Nulos no CSV: 0 (0.00%).
+    Tratamento: permanece numérica, sem discretização em faixas;
+    recebe StandardScaler após a imputação.
+    Nulos: preenchidos pela mediana desta variável no treino do fold.
+
+09. Remote_Work
+    Significado: Modalidade de trabalho.
+    Nulos no CSV: 0 (0.00%).
+    Categorias observadas no CSV: Hybrid, No, Yes.
+    Tratamento: one-hot; categorias sem ordem numérica imposta.
+    Nulos: preenchidos pela moda desta variável no treino do fold.
+
+10. Job_Satisfaction
+    Significado: Satisfação com trabalho (escala observada 1–10).
+    Nulos no CSV: 500 (1.00%).
+    Tratamento: permanece numérica, sem discretização em faixas;
+    recebe StandardScaler após a imputação.
+    Nulos: preenchidos pela mediana desta variável no treino do fold.
+
+11. Work_Life_Balance
+    Significado: Equilíbrio trabalho/vida (1–10).
+    Nulos no CSV: 650 (1.30%).
+    Tratamento: permanece numérica, sem discretização em faixas;
+    recebe StandardScaler após a imputação.
+    Nulos: preenchidos pela mediana desta variável no treino do fold.
+
+12. Sleep_Hours
+    Significado: Horas de sono.
+    Nulos no CSV: 950 (1.90%).
+    Tratamento: permanece numérica, sem discretização em faixas;
+    recebe StandardScaler após a imputação.
+    Nulos: preenchidos pela mediana desta variável no treino do fold.
+
+13. Sleep_Quality
+    Significado: Qualidade do sono.
+    Nulos no CSV: 0 (0.00%).
+    Tratamento: codificação ordinal e depois StandardScaler.
+    Ordem: Poor -> 0; Average -> 1; Good -> 2; Excellent -> 3.
+    Nulos: preenchidos pela moda desta variável no treino do fold.
+
+14. Stress_Level
+    Significado: Nível de estresse.
+    Nulos no CSV: 0 (0.00%).
+    Tratamento: codificação ordinal e depois StandardScaler.
+    Ordem: Low -> 0; Moderate -> 1; High -> 2.
+    Nulos: preenchidos pela moda desta variável no treino do fold.
+
+15. Anxiety_Score
+    Significado: Score de ansiedade (0–100).
+    Nulos no CSV: 800 (1.60%).
+    Tratamento: permanece numérica, sem discretização em faixas;
+    recebe StandardScaler após a imputação.
+    Nulos: preenchidos pela mediana desta variável no treino do fold.
+
+16. Depression_Score
+    Significado: Score de depressão (0–100).
+    Nulos no CSV: 850 (1.70%).
+    Tratamento: permanece numérica, sem discretização em faixas;
+    recebe StandardScaler após a imputação.
+    Nulos: preenchidos pela mediana desta variável no treino do fold.
+
+17. Mood_Score
+    Significado: Score de humor (0–100).
+    Nulos no CSV: 900 (1.80%).
+    Tratamento: permanece numérica, sem discretização em faixas;
+    recebe StandardScaler após a imputação.
+    Nulos: preenchidos pela mediana desta variável no treino do fold.
+
+18. Emotional_Stability
+    Significado: Estabilidade emocional (0–100).
+    Nulos no CSV: 0 (0.00%).
+    Tratamento: permanece numérica, sem discretização em faixas;
+    recebe StandardScaler após a imputação.
+    Nulos: preenchidos pela mediana desta variável no treino do fold.
+
+19. Physical_Activity_Hours
+    Significado: Horas de atividade física; período não documentado.
+    Nulos no CSV: 1100 (2.20%).
+    Tratamento: permanece numérica, sem discretização em faixas;
+    recebe StandardScaler após a imputação.
+    Nulos: preenchidos pela mediana desta variável no treino do fold.
+
+20. Exercise_Frequency
+    Significado: Frequência de exercício.
+    Nulos no CSV: 0 (0.00%).
+    Tratamento: codificação ordinal e depois StandardScaler.
+    Ordem: Never -> 0; Rarely -> 1; Weekly -> 2; Daily -> 3.
+    Nulos: preenchidos pela moda desta variável no treino do fold.
+
+21. Meditation_Minutes
+    Significado: Minutos de meditação; período não documentado.
+    Nulos no CSV: 1200 (2.40%).
+    Tratamento: permanece numérica, sem discretização em faixas;
+    recebe StandardScaler após a imputação.
+    Nulos: preenchidos pela mediana desta variável no treino do fold.
+
+22. Screen_Time_Hours
+    Significado: Horas de tela; período não documentado.
+    Nulos no CSV: 850 (1.70%).
+    Tratamento: permanece numérica, sem discretização em faixas;
+    recebe StandardScaler após a imputação.
+    Nulos: preenchidos pela mediana desta variável no treino do fold.
+
+23. Social_Media_Hours
+    Significado: Horas de redes sociais; período não documentado.
+    Nulos no CSV: 600 (1.20%).
+    Tratamento: permanece numérica, sem discretização em faixas;
+    recebe StandardScaler após a imputação.
+    Nulos: preenchidos pela mediana desta variável no treino do fold.
+
+24. Gaming_Hours
+    Significado: Horas de jogos; período não documentado.
+    Nulos no CSV: 750 (1.50%).
+    Tratamento: permanece numérica, sem discretização em faixas;
+    recebe StandardScaler após a imputação.
+    Nulos: preenchidos pela mediana desta variável no treino do fold.
+
+25. Coffee_Cups_Per_Day
+    Significado: Xícaras de café por dia.
+    Nulos no CSV: 0 (0.00%).
+    Tratamento: permanece numérica, sem discretização em faixas;
+    recebe StandardScaler após a imputação.
+    Nulos: preenchidos pela mediana desta variável no treino do fold.
+
+26. Alcohol_Consumption
+    Significado: Consumo de álcool.
+    Nulos no CSV: 0 (0.00%).
+    Categorias observadas no CSV: No, Yes.
+    Tratamento: one-hot; categorias sem ordem numérica imposta.
+    Nulos: preenchidos pela moda desta variável no treino do fold.
+    Com ambas as categorias presentes no treino, o encoder mantém
+    uma coluna: No -> 0; Yes -> 1.
+
+27. Smoking
+    Significado: Tabagismo.
+    Nulos no CSV: 0 (0.00%).
+    Categorias observadas no CSV: No, Yes.
+    Tratamento: one-hot; categorias sem ordem numérica imposta.
+    Nulos: preenchidos pela moda desta variável no treino do fold.
+    Com ambas as categorias presentes no treino, o encoder mantém
+    uma coluna: No -> 0; Yes -> 1.
+
+28. Healthy_Diet
+    Significado: Alimentação saudável.
+    Nulos no CSV: 0 (0.00%).
+    Categorias observadas no CSV: No, Yes.
+    Tratamento: one-hot; categorias sem ordem numérica imposta.
+    Nulos: preenchidos pela moda desta variável no treino do fold.
+    Com ambas as categorias presentes no treino, o encoder mantém
+    uma coluna: No -> 0; Yes -> 1.
+
+29. Chronic_Stress
+    Significado: Estresse crônico.
+    Nulos no CSV: 0 (0.00%).
+    Categorias observadas no CSV: No, Yes.
+    Tratamento: one-hot; categorias sem ordem numérica imposta.
+    Nulos: preenchidos pela moda desta variável no treino do fold.
+    Com ambas as categorias presentes no treino, o encoder mantém
+    uma coluna: No -> 0; Yes -> 1.
+
+30. Family_History_Mental_Illness
+    Significado: Histórico familiar de doença mental.
+    Nulos no CSV: 0 (0.00%).
+    Categorias observadas no CSV: No, Yes.
+    Tratamento: one-hot; categorias sem ordem numérica imposta.
+    Nulos: preenchidos pela moda desta variável no treino do fold.
+    Com ambas as categorias presentes no treino, o encoder mantém
+    uma coluna: No -> 0; Yes -> 1.
+
+31. Therapy_Attendance
+    Significado: Participação em terapia.
+    Nulos no CSV: 400 (0.80%).
+    Categorias observadas no CSV: No, Yes.
+    Tratamento: one-hot; categorias sem ordem numérica imposta.
+    Nulos: preenchidos pela moda desta variável no treino do fold.
+    Com ambas as categorias presentes no treino, o encoder mantém
+    uma coluna: No -> 0; Yes -> 1.
+
+32. Support_System
+    Significado: Rede de apoio.
+    Nulos no CSV: 0 (0.00%).
+    Tratamento: codificação ordinal e depois StandardScaler.
+    Ordem: Poor -> 0; Average -> 1; Good -> 2; Excellent -> 3.
+    Nulos: preenchidos pela moda desta variável no treino do fold.
+
+33. Life_Satisfaction
+    Significado: Satisfação com a vida (1–10).
+    Nulos no CSV: 700 (1.40%).
+    Tratamento: permanece numérica, sem discretização em faixas;
+    recebe StandardScaler após a imputação.
+    Nulos: preenchidos pela mediana desta variável no treino do fold.
+
+34. Productivity_Score
+    Significado: Score de produtividade (0–100).
+    Nulos no CSV: 950 (1.90%).
+    Tratamento: permanece numérica, sem discretização em faixas;
+    recebe StandardScaler após a imputação.
+    Nulos: preenchidos pela mediana desta variável no treino do fold.
+
+35. Absenteeism_Days
+    Significado: Dias de ausência; período não documentado.
+    Nulos no CSV: 0 (0.00%).
+    Tratamento: permanece numérica, sem discretização em faixas;
+    recebe StandardScaler após a imputação.
+    Nulos: preenchidos pela mediana desta variável no treino do fold.
+
+36. Burnout_Score
+    Significado: Score de burnout (0–100).
+    Nulos no CSV: 0 (0.00%).
+    Papel: excluída das entradas do modelo.
+    Motivo: Vazamento direto: determina o risco por faixas.
+    Nulos: nenhum tratamento; a coluna é removida de X.
+
+37. Mental_Health_Status
+    Significado: Estado de saúde mental.
+    Nulos no CSV: 0 (0.00%).
+    Papel: excluída das entradas do modelo.
+    Motivo: Exclusão conservadora: temporalidade e geração desconhecidas.
+    Nulos: nenhum tratamento; a coluna é removida de X.
+
+38. AI_Wellness_Recommendation
+    Significado: Recomendação de bem-estar por IA.
+    Nulos no CSV: 0 (0.00%).
+    Papel: excluída das entradas do modelo.
+    Motivo: Possível informação posterior à avaliação; geração desconhecida.
+    Nulos: nenhum tratamento; a coluna é removida de X.
+
+39. Burnout_Risk
+    Significado: Risco de burnout: Low, Moderate, High.
+    Nulos no CSV: 0 (0.00%).
+    Papel: alvo original; não entra nas features do modelo.
+    Tratamento: High -> 1; Low ou Moderate -> 0.
+    Alvo derivado: Burnout_Binary; não recebe padronização.
+    Nulos: não são imputados. make_target gera ValueError se houver
+    rótulo ausente ou diferente de Low, Moderate e High.
+
+IDENTIFICADOR (FORA DA LISTA DAS 39)
+Person_ID: identificador do registro, removido antes da modelagem.
+Nulos no CSV: 0. Não há imputação porque não entra no modelo.
+
+OBSERVAÇÃO SOBRE A EDA
+As regras acima são da modelagem. A EDA mantém nulos visíveis ou os ignora
+conforme o gráfico, sem substituir os valores do dataset original.
+Uma eventual exclusão de casos completos para uma análise exploratória
+não altera a imputação por fold adotada no treinamento.

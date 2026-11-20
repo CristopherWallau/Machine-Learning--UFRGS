@@ -1,5 +1,7 @@
 # Aprendizado de Máquina — UFRGS · INF01017
 
+Planejamento do T2: [divisão proposta entre os três integrantes, entregas e cronograma](trabalhos/trabalho-02/PLANO.md).
+
 Projeto prático de modelagem preditiva: caracterizar um problema de classificação e comparar classificadores por spot-checking. As implementações ficam em `src/`; o notebook importa e chama essas funções diretamente, compartilhando o mesmo código com o terminal e os testes em `tests/`.
 
 ## Problema e estado

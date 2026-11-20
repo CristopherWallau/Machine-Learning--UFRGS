@@ -1,0 +1,191 @@
+ANOTAÇÕES PARA OS EXPERIMENTOS DO T2
+Atualizado em 10/11/2026.
+
+Este arquivo registra a revisão das variáveis feita em conversa com Cristopher.
+TRATAMENTO_VARIAVEIS.txt descreve o código atual; aqui ficam decisões para os
+experimentos e alternativas ainda não implementadas nem avaliadas.
+Uma sugestão registrada não significa que tenha sido aprovada ou validada.
+
+COMO COMPARAR
+- Usar a representação atual como referência e os mesmos registros e folds
+  sempre que a comparação permitir. Selecionar alternativas pela validação,
+  mantendo AP como métrica principal e recall e demais métricas como apoio.
+- Ajustar imputação, escala e qualquer transformação aprendida somente no
+  treino de cada fold, dentro do pipeline. Não escolher pelo teste final.
+- Primeiro alterar um aspecto por vez. Depois avaliar em conjunto as mudanças
+  promissoras; um efeito pode depender do modelo e das outras variáveis.
+- Registrar configuração, resultado, variabilidade e tempo de execução.
+- Os testes abaixo são candidatos; não precisamos executar o produto de todas
+  as combinações possíveis.
+
+01. Age
+Situação: alternativas discutidas; nenhuma mudança decidida.
+Referência: numérica, mediana para nulos e StandardScaler; sem faixas etárias.
+Testes sugeridos:
+  A. Manter mediana.
+  B. Mediana + indicador de idade ausente.
+  C. Excluir do treino registros sem idade, avaliando o impacto da perda de dados.
+Antes: no desenvolvimento, comparar a prevalência do alvo entre registros com
+e sem idade e examinar idade por classe. Os 0,5% de nulos, isoladamente, não
+determinam qual abordagem é melhor.
+Cuidado: manter a avaliação comparável e definir como prever para pessoas sem
+idade na opção C; não melhorar artificialmente a métrica excluindo casos difíceis
+da avaliação. O indicador distingue ausência de uma idade realmente informada.
+
+02. Gender
+Situação: recomendação discutida de manter one-hot; sem mudança implementada.
+Categorias observadas: Female, Male e Other.
+Motivo: três categorias sem ordem natural; codificar como 0, 1 e 2 introduziria
+ordem e distâncias artificiais. Uma única coluna binária não representa as três.
+Teste adicional: nenhum definido nesta conversa.
+
+03. Country
+Decisão de Cristopher: preservar por enquanto e depois comparar com e sem país.
+Testes acordados:
+  A. País com one-hot, como referência.
+  B. Sem país nas entradas do modelo.
+Alternativa discutida, ainda não decidida: substituir país por região ou
+sub-região geográfica com one-hot, usando um mapeamento externo como o M49/ONU.
+Não agrupar países conforme o risco observado no dataset completo.
+Critério: avaliar contribuição ao desempenho em validação e sua variabilidade;
+uma associação isolada fraca não demonstra ausência de utilidade no modelo.
+Mesmo se removido das entradas, preservar país para auditoria de desempenho.
+Referência do possível agrupamento: https://unstats.un.org/unsd/methodology/m49/
+
+04. Occupation
+Situação: Cristopher concordou em manter a referência e considerar agrupamentos.
+Referência: ocupações originais com one-hot.
+Testes propostos:
+  A. Ocupações originais.
+  B. Áreas de trabalho com one-hot, após definir um mapeamento justificável.
+  C. Sem ocupação, para verificar contribuição além das demais variáveis.
+Exemplos de agrupamentos possíveis: Software Engineer e Data Scientist em
+tecnologia; Doctor e Nurse em saúde. O mapeamento completo ainda está em aberto.
+Freelancer, Business Owner e Student não identificam uma área de atuação;
+considerar uma categoria de área não identificada sem inventar o setor.
+Cuidado: agrupar pode esconder diferenças de condições de trabalho entre
+profissões da mesma área. Não substituir definitivamente antes da comparação.
+
+05. Education_Level
+Decisão de Cristopher: manter a ordem e a codificação ordinal atuais.
+Ordem: High School -> 0; Diploma -> 1; Bachelor -> 2; Master -> 3; PhD -> 4.
+Nulos: moda; os códigos recebem padronização no pipeline atual.
+Observação: confirmar na fonte o significado de Diploma. A codificação impõe
+passos numéricos iguais, embora a ordem não prove distâncias educacionais iguais.
+Alternativa apenas mencionada, sem prioridade de execução: codificação cumulativa
+por nível atingido, sobretudo para verificar efeitos distintos em modelo linear.
+
+06. Employment_Status
+Situação: recomendação discutida de manter one-hot; sem mudança implementada.
+Categorias: Employed, Self-Employed, Unemployed e Student.
+Motivo: não existe hierarquia natural entre todas essas situações. Uma ordem
+presumida por renda ou burnout não é uma propriedade conhecida das categorias.
+Teste ordinal: não priorizar sem uma justificativa adicional.
+
+07. Monthly_Income_USD
+Situação: alternativas discutidas; nenhuma mudança decidida.
+Referência: mediana para nulos e StandardScaler.
+Testes sugeridos para ausência:
+  A. Mediana.
+  B. Mediana + indicador de renda ausente (preferência inicial sugerida).
+Não preencher automaticamente com zero: ausência de informação não significa
+ausência de renda. Manter como zero os valores zero efetivamente informados.
+Também não inferir renda zero apenas por a pessoa ser estudante ou desempregada.
+Teste separado de distribuição: se a renda for não negativa e muito assimétrica,
+comparar log1p(renda) seguido de escala com a representação atual. Conferir o
+domínio antes de aplicar; não foi verificado que essa transformação seja útil.
+Quantidade observada de nulos: 1.450 de 50.000 registros (2,9%).
+
+12. Sleep_Hours
+Situação: alternativas discutidas; manter a variável contínua como referência.
+Referência: mediana para nulos e StandardScaler.
+Testes sugeridos:
+  A. Mediana versus mediana + indicador de horas de sono ausentes.
+  B. StandardScaler versus RobustScaler para Regressão Logística.
+  C. Sem padronização para os modelos de árvores.
+Em uma segunda etapa: considerar faixas com limites justificados ou uma
+transformação não linear para a Regressão Logística, se a análise do treino
+indicar essa necessidade. Faixas perdem informação; árvores já representam
+relações não lineares. Não pressupor uma relação em U sem verificar os dados.
+
+26–28. Alcohol_Consumption, Smoking e Healthy_Diet
+Situação: recomendação de manter o tratamento binário atual; nenhuma mudança
+implementada. As três apresentam apenas No e Yes e nenhum nulo no CSV consultado.
+Quando ambas as categorias estão presentes no treino, o one-hot atual com
+drop='if_binary' produz uma coluna por variável: No -> 0 e Yes -> 1. Assim,
+um mapeamento manual equivalente não cria informação adicional. O sentido de
+Healthy_Diet é diferente: Yes indica alimentação saudável segundo a base;
+não pressupor que Yes represente risco nas três variáveis.
+Se houver nulos em dados futuros, o pipeline atual os preenche com a moda do
+treino. Alternativa para avaliar se houver ausências: categoria explícita ou
+indicador de ausência, em vez de presumir No. Nenhum teste é prioritário agora.
+Verificar na documentação o significado e o período de referência das perguntas;
+as respostas binárias não informam quantidade ou frequência. Outras categorias
+não previstas são ignoradas pelo encoder e podem ficar indistinguíveis de No;
+avaliar tratamento explícito para dados futuros se isso for relevante.
+
+SCORES — VERIFICAR ESCALA E DISTRIBUIÇÃO
+Decisão de Cristopher: incluir comparação de escala nos testes dos scores.
+Variáveis: Anxiety_Score, Depression_Score, Mood_Score, Emotional_Stability
+e Productivity_Score. Avaliar cada distribuição no treino antes de agrupar
+todos sob uma mesma transformação.
+Referência: valores numéricos, imputação por mediana e StandardScaler.
+Testes candidatos:
+  A. StandardScaler versus MinMaxScaler na Regressão Logística.
+  B. RobustScaler se os extremos justificarem a comparação.
+  C. Valores originais sem padronização nas árvores.
+Se a fonte confirmar limites fixos de 0 a 100, dividir por 100 é outra opção
+simples para obter 0–1. Isso difere do MinMaxScaler, que usa mínimo e máximo
+aprendidos no treino. Conferir limites e valores fora deles antes de adotar.
+Padronizar ou colocar em 0–1 não torna a distribuição normal. Transformações
+para reduzir assimetria são outra decisão e não serão aplicadas automaticamente.
+Não é necessário que os atributos tenham distribuição normal para usar os
+classificadores candidatos. Escolher pelo resultado de validação.
+Burnout_Score continua excluído por vazamento direto: mudar sua escala não
+torna seu uso válido como entrada para prever Burnout_Risk.
+
+ESCALA DAS NUMÉRICAS — TESTES TRANSVERSAIS
+Situação: Cristopher pediu para registrar as opções para testar posteriormente.
+Referência: StandardScaler nas numéricas e ordinais do pipeline atual.
+Proposta inicial por modelo:
+  - Regressão Logística: comparar StandardScaler e RobustScaler.
+  - Random Forest e HistGradientBoosting: usar ausência de padronização como
+    referência de comparação; árvores geralmente não necessitam dessa escala.
+  - Renda: considerar log1p + escala como experimento separado, se justificado.
+Outras opções discutidas, sem prioridade definida:
+  - MinMaxScaler: faixa geralmente 0–1 no treino; sensível a valores extremos,
+    e valores novos podem ficar fora dessa faixa.
+  - RobustScaler: mediana e intervalo interquartil; não remove outliers e não
+    garante melhora. Pode ser útil quando os extremos distorcem a escala.
+Não é necessário aplicar a mesma transformação a todas as variáveis ou modelos.
+Os testes específicos de escala para cada variável ainda dependem da revisão
+de sua distribuição. Não expandir automaticamente todas as combinações.
+
+SITUAÇÃO APÓS A REVISÃO
+Cristopher informou que terminou de olhar as variáveis individualmente. As
+variáveis sem anotação específica permanecem com o tratamento atual como
+referência; isso não significa que todas tenham sido debatidas na conversa.
+Os testes exploratórios da primeira rodada estão em resultados/COMPARACAO_VARIAVEIS.md.
+Nenhuma das mudanças foi incorporada ao pré-processamento principal.
+
+PRIMEIRA RODADA PROPOSTA — UMA ALTERAÇÃO POR VEZ
+0. Reproduzir o pipeline atual no treino e registrar AP, recall e demais
+   métricas nos mesmos folds. Usar inicialmente Regressão Logística, pelo custo.
+1. Comparar com e sem Country, mantendo todas as demais opções da referência.
+2. Comparar com e sem Occupation. A versão agrupada por área fica para depois
+   da definição de um mapeamento; não criar grupos ambíguos automaticamente.
+3. Comparar mediana com mediana + indicador de ausência, separadamente para
+   Age, Monthly_Income_USD e Sleep_Hours. A exclusão de linhas é opcional e
+   exige uma estratégia de previsão para idades ausentes na avaliação.
+4. Comparar StandardScaler e RobustScaler na Regressão Logística. Avaliar
+   MinMaxScaler nos scores como teste separado. Sem escala nas árvores é uma
+   comparação por modelo, sem esperar necessariamente alteração relevante.
+5. Inspecionar a distribuição de renda no treino. Se o domínio permitir e a
+   assimetria justificar, testar log1p como alteração separada.
+6. Reunir mudanças promissoras em uma configuração combinada e compará-la à
+   referência com os mesmos folds. Avaliar também os dois modelos de árvores
+   antes de encaminhar a representação para otimização de hiperparâmetros.
+
+Cada linha representa uma hipótese, não uma mudança já aprovada no código.
+O conjunto de teste do T1 já foi consultado; documentar essa limitação. Não
+usá-lo para selecionar transformações ou iniciar nova rodada de ajustes.
