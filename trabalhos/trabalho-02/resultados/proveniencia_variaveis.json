@@ -1,0 +1,16 @@
+{
+  "sha256_csv": "b19f9cc2776759632e1b51cbd32418f18d10589d55d02e914a60c32d0d9cce98",
+  "python": "3.14.8",
+  "sklearn": "1.9.1",
+  "pandas": "3.0.6",
+  "numpy": "2.5.3",
+  "seed": 42,
+  "folds": 5,
+  "repeticoes": 3,
+  "n_treino": 40000,
+  "renda_min": 500.0,
+  "renda_mediana": 6221.5,
+  "renda_p95": 11412.75,
+  "renda_assimetria": 0.004636446322680041,
+  "log_renda_executado": true
+}

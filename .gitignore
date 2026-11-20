@@ -1,4 +1,5 @@
 *.csv
+!trabalhos/trabalho-02/resultados/*.csv
 *.pdf
 *.parquet
 *.xlsx

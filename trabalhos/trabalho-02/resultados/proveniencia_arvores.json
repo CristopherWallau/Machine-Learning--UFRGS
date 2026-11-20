@@ -1,0 +1,11 @@
+{
+  "sha256_csv": "b19f9cc2776759632e1b51cbd32418f18d10589d55d02e914a60c32d0d9cce98",
+  "seed": 42,
+  "folds": 5,
+  "repeticoes": 1,
+  "n_treino": 40000,
+  "python": "3.14.8",
+  "sklearn": "1.9.1",
+  "pandas": "3.0.6",
+  "numpy": "2.5.3"
+}
