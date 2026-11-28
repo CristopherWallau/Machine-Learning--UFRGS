@@ -1,6 +1,7 @@
 *.csv
 !trabalhos/trabalho-02/resultados/*.csv
 !trabalhos/trabalho-02/resultados/otimizacao/*.csv
+!trabalhos/trabalho-02/resultados/avaliacao/*.csv
 *.pdf
 *.parquet
 *.xlsx

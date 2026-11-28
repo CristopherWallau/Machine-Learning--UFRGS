@@ -1,0 +1,41 @@
+{
+  "sha256_csv": "b19f9cc2776759632e1b51cbd32418f18d10589d55d02e914a60c32d0d9cce98",
+  "seed_divisao": 42,
+  "n_treino": 40000,
+  "n_holdout": 10000,
+  "prevalencia_holdout": 0.197,
+  "candidatos": {
+    "Regressão Logística": {
+      "configuracao": "trial_14",
+      "ap_confirmacao_media": 0.9092177325217958,
+      "ap_confirmacao_dp": 0.004729309884153
+    },
+    "HistGradientBoosting": {
+      "configuracao": "trial_22",
+      "ap_confirmacao_media": 0.9105626126436326,
+      "ap_confirmacao_dp": 0.0046111301473297
+    },
+    "Random Forest": {
+      "configuracao": "trial_18",
+      "ap_confirmacao_media": 0.9103859235348292,
+      "ap_confirmacao_dp": 0.0047486742757091
+    }
+  },
+  "modelo_analisado_por_grupo_e_permutacao": "HistGradientBoosting",
+  "bootstrap_repeticoes": 200,
+  "permutacao_repeticoes": 10,
+  "shap_background_size": 50,
+  "shap_explained_cases": [
+    "Verdadeiro positivo",
+    "Falso positivo",
+    "Falso negativo"
+  ],
+  "python": "3.14.4",
+  "pandas": "3.0.2",
+  "numpy": "2.4.4",
+  "scikit_learn": "1.9.1",
+  "shap": "0.54.1",
+  "shap_algorithm": "permutation",
+  "shap_max_evals": 71,
+  "shap_case_selection": "probabilidade mais pr?xima da mediana por grupo"
+}

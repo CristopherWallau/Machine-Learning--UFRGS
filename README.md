@@ -8,9 +8,11 @@ Projeto prático de modelagem preditiva: caracterizar um problema de classifica�
 
 Dataset: **Mental Health and Burnout Prediction**. O target é classificação binária de alto risco: `Burnout_Risk == "High"` → 1; `Low` ou `Moderate` → 0. A classe 0 significa ausência de alto risco, não ausência de burnout. O arquivo não contém diagnóstico binário. A equipe ainda deve documentar fonte original, licença, coleta e significado das escalas.
 
-A caracterização, EDA, pré-processamento, spot-checking e avaliação final estão reunidos por seções em `notebooks/Main_Notebook.ipynb`. As funções são importadas de `src/`; mantenha o notebook dentro do repositório com os pacotes e o CSV disponíveis. São comparados Regressão Logística, Random Forest, k-NN, MLPClassifier e SVC RBF. As três etapas do trabalho-01 estão concluídas e integradas. O CSV está disponível localmente em `data/raw/`, mas não é versionado. O notebook preserva as saídas existentes da EDA; execute as seções de modelagem para obter os resultados atualizados.
+A caracterização, EDA, pré-processamento, spot-checking e avaliação final estão reunidos por seções em `notebooks/Main_Notebook.ipynb`. As funções são importadas de `src/`; mantenha o notebook dentro do repositório com os pacotes e o CSV disponíveis. O T1 compara Regressão Logística, Random Forest, k-NN, MLPClassifier e SVC RBF; a seção do T2 compara os três candidatos otimizados. As três etapas do trabalho-01 estão concluídas e integradas. O CSV está disponível localmente em `data/raw/`, mas não é versionado. O notebook preserva as saídas existentes da EDA; execute as seções de modelagem para obter os resultados atualizados.
 
 O protocolo reserva 20% para teste estratificado e aplica nos 80% restantes validação cruzada estratificada de 5 folds × 3 repetições. `average_precision` é a métrica principal; precision, recall, F1, balanced accuracy e ROC-AUC são complementares. O teste é avaliado uma vez, após a seleção por CV. Imputação, padronização e one-hot ficam dentro do `Pipeline` e são ajustados em cada fold.
+
+Na seção T2, os três candidatos congelados pela otimização são reavaliados no holdout com métricas, curvas PR/ROC, matrizes de confusão e análise descritiva por gênero, faixa etária e interseção. O holdout já foi consultado no T1; os resultados do T2 não são uma avaliação independente nem um teste inédito. Intervalos por grupo usam bootstrap das predições congeladas e não representam incerteza de treinamento.
 
 ## Estrutura
 
@@ -19,11 +21,13 @@ src/
   eda.py                 # target, exclusões e análise exploratória
   preprocessing.py       # divisão, transformação e validação cruzada
   spot_checking.py       # modelos, métricas e execução da comparação
+  evaluation.py          # avaliação, métricas por grupo e SHAP local
 notebooks/
   Main_Notebook.ipynb       # fluxo completo, organizado por seções
 tests/
   test_preprocessing.py
   test_spot_checking.py
+  test_evaluation.py
 data/raw/                 # CSV original local, não versionado
 docs/                     # enunciado e template locais, não versionados
 scripts/build_notebook.py # regenera o notebook completo
@@ -54,9 +58,10 @@ Abra e execute `notebooks/Main_Notebook.ipynb` em ordem. O spot-checking também
 
 ```bash
 python -m src.spot_checking
+python trabalhos/trabalho-02/avaliacao.py
 ```
 
-Tabelas e métricas são apresentadas no notebook ou terminal; não são exportadas automaticamente para arquivos. SVC RBF e k-NN podem levar tempo nesta escala. Os dados permanecem na proporção original, sem reamostragem ou ajuste de limiar.
+O segundo comando reproduz a avaliação dos candidatos congelados e grava métricas, pontos das curvas, matrizes, análise de grupos, importância por permutação, explicações locais SHAP, gráfico-resumo da AP e proveniência em `trabalhos/trabalho-02/resultados/avaliacao/`. SVC RBF e k-NN podem levar tempo nesta escala. Os dados permanecem na proporção original, sem reamostragem ou ajuste de limiar.
 
 O notebook chama `split` e `make_preprocessor` de `src.preprocessing`, e `run_cross_validation` e `evaluate_holdout` de `src.spot_checking`. Alterações nesses módulos passam a ser usadas após reiniciar o kernel e executar as células novamente. Não é necessário copiar ou sincronizar as implementações. Execute o notebook dentro do repositório; para usá-lo no Colab, disponibilize também a pasta `src/` e execute a partir da raiz do projeto.
 
@@ -77,4 +82,5 @@ Os testes usam dados sintéticos e não requerem o CSV:
 ```bash
 python tests/test_preprocessing.py
 python tests/test_spot_checking.py
+python tests/test_evaluation.py
 ```
