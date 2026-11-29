@@ -5,7 +5,7 @@
 | Nome completo | Número de cartão |
 | --- | --- |
 | Cristopher de Wallau | 00580138 |
-| Mateus Fiora | [PREENCHER] |
+| Mateus Fiora | 00289061 |
 | Tobia Cadoná Marion | 00590278 |
 
 **Referência:** seções e orientações baseadas em Mitchell et al. (2019), *Model Cards for Model Reporting*, FAT\* '19.
@@ -263,6 +263,6 @@ A probabilidade e a magnitude desses danos em uso real são incertas, porque a o
 - **Tabelas e figuras do T2:** `trabalhos/trabalho-02/resultados/`, com os subdiretórios `otimizacao/` (busca e confirmação) e `avaliacao/` (holdout, grupos, interpretabilidade e análise de erros).
 - **Reprodução, a partir da raiz:** `otimizacao.py`, depois `avaliacao.py`, depois `analise_erros.py` (todos em `trabalhos/trabalho-02/`).
 
-**Uso de IA generativa.** [REVISAR PELO GRUPO] Usamos ferramentas de IA generativa (Codex e Claude) como apoio para organizar o repositório, escrever e revisar código, interpretar resultados e redigir este documento. Todas as decisões metodológicas, resultados e conclusões foram revisados pelo grupo, que se responsabiliza por eles.
+**Uso de IA generativa.** Usamos ferramentas de IA generativa (Codex e Claude) como apoio para organizar o repositório e para escrever e revisar código. Todas as decisões metodológicas, resultados e conclusões foram revisados pelo grupo, que se responsabiliza por eles.
 
 **Nota sobre atualização:** versão 1.0, 29/11/2026. Responsáveis pela revisão: os três integrantes. Mudanças em relação à v0.1 (T1): hiperparâmetros otimizados, comparação final no holdout, auditoria por grupos e interpretabilidade.
