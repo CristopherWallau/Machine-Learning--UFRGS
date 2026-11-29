@@ -1,0 +1,39 @@
+{
+  "Regressão Logística": {
+    "configuracao": "trial_14",
+    "params": {
+      "C": 0.0011649969967638908,
+      "class_weight": null,
+      "l1_ratio": 0.9656320330745594
+    },
+    "ap_confirmacao_media": 0.9092177325217958,
+    "ap_confirmacao_dp": 0.004729309884153
+  },
+  "HistGradientBoosting": {
+    "configuracao": "trial_22",
+    "params": {
+      "class_weight": null,
+      "l2_regularization": 0.012219544456335454,
+      "learning_rate": 0.0212853192163843,
+      "max_depth": 4,
+      "max_features": 0.488588633658965,
+      "max_leaf_nodes": 25,
+      "min_samples_leaf": 17
+    },
+    "ap_confirmacao_media": 0.9105626126436326,
+    "ap_confirmacao_dp": 0.0046111301473297
+  },
+  "Random Forest": {
+    "configuracao": "trial_18",
+    "params": {
+      "class_weight": null,
+      "max_depth": 12,
+      "max_features": 0.4,
+      "max_samples": 0.9858560476945519,
+      "min_samples_leaf": 28,
+      "n_estimators": 204
+    },
+    "ap_confirmacao_media": 0.9103859235348292,
+    "ap_confirmacao_dp": 0.0047486742757091
+  }
+}

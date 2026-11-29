@@ -1,0 +1,13 @@
+model,actual,predicted,count
+Regressão Logística,0,0,7826
+Regressão Logística,0,1,204
+Regressão Logística,1,0,521
+Regressão Logística,1,1,1449
+HistGradientBoosting,0,0,7745
+HistGradientBoosting,0,1,285
+HistGradientBoosting,1,0,430
+HistGradientBoosting,1,1,1540
+Random Forest,0,0,7734
+Random Forest,0,1,296
+Random Forest,1,0,419
+Random Forest,1,1,1551

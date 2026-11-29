@@ -1,10 +1,9 @@
-"""Gera o notebook autossuficiente do T1.
+"""Gera o notebook integrado do projeto.
 
 `src/` continua sendo a fonte única do código. `embed` extrai por AST as
 definições pedidas (funções e constantes) e as escreve dentro das células,
-de modo que o notebook NÃO importa nada do repositório: só depende do
-dataset. Para mudar o código, edite `src/` e regenere o notebook.
-A análise é executada no próprio notebook.
+para as seções existentes do notebook. A avaliação final do T2 importa os
+módulos de `src/` diretamente. Execute a partir da raiz do repositório.
 """
 import ast
 import uuid
@@ -93,11 +92,11 @@ Pergunta: é possível identificar registros classificados como de **alto risco 
 
 Unidade de análise: um registro identificado por `Person_ID`; confirmar na documentação da fonte se representa uma pessoa real ou um perfil sintético. A origem, licença, processo de coleta e validade das escalas **não constam dos arquivos recebidos** e precisam ser preenchidos no relatório. Não inferimos diagnóstico nem causalidade.
 
-Este notebook é **autossuficiente**: todas as funções estão definidas nas células e a única dependência externa é o dataset (baixado na seção 1). Ele reúne as três etapas do trabalho: caracterização e EDA, pré-processamento e spot-checking, incluindo avaliação final.
+As funções compartilhadas ficam em `src/`; execute o notebook a partir da raiz do repositório, com as dependências e o dataset disponíveis. Ele reúne a caracterização e EDA, o pré-processamento e a avaliação integrada do trabalho 2.
 
 **Target aprovado:** `Burnout_Binary = 1` se `Burnout_Risk == "High"`; `0` para `Low` ou `Moderate`. Classe 0 significa ausência de **alto risco**, não ausência de burnout.
 ''')
-code('''%pip install -q "pandas>=2.2,<4" "numpy>=2,<3" "altair>=6,<7" "scikit-learn>=1.6,<2"''')
+code('''%pip install -q "pandas>=2.2,<4" "numpy>=2,<3" "altair>=6,<7" "scikit-learn>=1.6,<2" "shap>=0.48,<1" "matplotlib>=3.9,<4"''')
 code(SETUP)
 md('''### Funções da EDA
 Definições do alvo, do dicionário de dados e dos gráficos usados nas seções seguintes.''')
@@ -373,6 +372,233 @@ md('''## 12. Referências e transparência
 - Dataset: arquivo fornecido pela equipe; **referência original a preencher**.
 - Bibliotecas: pandas, Altair e scikit-learn; versões registradas na primeira célula executada.
 - Apoio de IA: organização inicial do repositório, código da EDA e rascunho de interpretação elaborados com Codex. A equipe deve revisar, compreender e justificar as escolhas e conclusões antes da entrega.''')
+md('''## 13. Avaliação final dos candidatos otimizados — T2
+
+Os três candidatos congelados na validação (`melhores_params.json`) são reajustados no treino e comparados uma vez no holdout: Regressão Logística, HistGradientBoosting e Random Forest. Métricas de ranking usam os scores contínuos; precision, recall, F1, balanced accuracy e as matrizes usam o limiar padrão do estimador (0,5 para estes candidatos). Nenhuma métrica do teste é usada para retunar ou selecionar hiperparâmetros.
+
+**Limitação:** este holdout já foi consultado no trabalho 1, portanto não é uma avaliação independente nem um teste inédito. Curvas PR/ROC mostram desempenho ao longo de limiares; AP é a média precisão-recall não interpolada do scikit-learn. O gráfico-resumo mostra AP média da confirmação em CV, com ±1 desvio padrão entre folds (não é intervalo de confiança).
+
+O relatório por grupos cobre gênero, faixas etárias definidas antes da comparação (18–29, 30–44, 45–59, 60+) e a interseção gênero × faixa etária para o candidato com maior AP média na confirmação, selecionado antes de consultar o teste. As métricas são descritivas. Intervalos de 95% usam 200 reamostragens bootstrap das predições congeladas, condicionados ao modelo ajustado; não incorporam incerteza de treinamento, seleção ou representatividade. Grupos com menos de 100 registros são sinalizados, e métricas sem ambas as classes são indefinidas.
+
+A interpretação inclui importância global por permutação e explicações locais SHAP para um verdadeiro positivo, um falso positivo e um falso negativo, usando o pipeline completo e probabilidade da classe positiva. São explicações descritivas, não causais; variáveis correlacionadas podem compartilhar importância. Para persistir tabelas e metadados reprodutíveis, execute `python trabalhos/trabalho-02/avaliacao.py` a partir da raiz.''')
+code('''from pathlib import Path
+import sys
+
+ROOT = Path.cwd().resolve()
+while not (
+    (ROOT / 'src' / 'tuning.py').is_file()
+    and (ROOT / 'src' / 'evaluation.py').is_file()
+):
+    parent = ROOT.parent
+    if parent == ROOT:
+        raise FileNotFoundError(
+            'Não foi possível localizar a raiz do repositório a partir do diretório atual.'
+        )
+    ROOT = parent
+
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from src.tuning import build_pipeline
+import shap
+from src.evaluation import (
+    SCORE_METRICS,
+    evaluate_test_candidates,
+    explain_local_shap,
+    summarize_groups,
+    summarize_permutation_importance,
+)''')
+code('''import json
+
+T2_RESULTS = ROOT / 'trabalhos' / 'trabalho-02' / 'resultados' / 'otimizacao'
+T2_PARAMS_PATH = T2_RESULTS / 'melhores_params.json'
+T2_PROVENANCE_PATH = T2_RESULTS / 'proveniencia_otimizacao.json'
+if not T2_PARAMS_PATH.exists() or not T2_PROVENANCE_PATH.exists():
+    raise FileNotFoundError(
+        'Resultados congelados do T2 não encontrados em '
+        f'{T2_RESULTS}. Execute trabalhos/trabalho-02/otimizacao.py primeiro.'
+    )
+
+t2_provenance = json.loads(T2_PROVENANCE_PATH.read_text(encoding='utf-8'))
+csv_sha256 = hashlib.sha256(DATA_PATH.read_bytes()).hexdigest()
+if t2_provenance['sha256_csv'] != csv_sha256:
+    raise ValueError('Os parâmetros congelados do T2 não correspondem ao CSV carregado.')
+t2_params = json.loads(T2_PARAMS_PATH.read_text(encoding='utf-8'))
+t2_candidates = (
+    'Regressão Logística',
+    'HistGradientBoosting',
+    'Random Forest',
+)
+if set(t2_params) != set(t2_candidates):
+    raise ValueError('melhores_params.json deve conter exatamente os três candidatos do T2.')
+
+t2_models = {
+    name: build_pipeline(name, X_train, t2_params[name]['params'])
+    for name in t2_candidates
+}
+fitted_t2_models, t2_metrics, t2_predictions, t2_curves, t2_confusion = (
+    evaluate_test_candidates(t2_models, X_train, y_train, X_test, y_test)
+)
+display(t2_metrics.set_index('model').style.format({
+    metric: '{:.4f}' for metric in SCORE_METRICS
+}))
+
+pr_chart = alt.Chart(t2_curves.query("curve == 'Precision–Recall'")).mark_line().encode(
+    x=alt.X('x:Q', title='Recall'),
+    y=alt.Y('y:Q', title='Precisão'),
+    color=alt.Color('model:N', title='Candidato'),
+    tooltip=['model:N', alt.Tooltip('x:Q', format='.3f'),
+             alt.Tooltip('y:Q', format='.3f')],
+).properties(width=350, height=280, title='Curva precisão–recall')
+roc_chart = alt.Chart(t2_curves.query("curve == 'ROC'")).mark_line().encode(
+    x=alt.X('x:Q', title='Taxa de falsos positivos'),
+    y=alt.Y('y:Q', title='Taxa de verdadeiros positivos'),
+    color=alt.Color('model:N', title='Candidato'),
+    tooltip=['model:N', alt.Tooltip('x:Q', format='.3f'),
+             alt.Tooltip('y:Q', format='.3f')],
+).properties(width=350, height=280, title='Curva ROC')
+display(pr_chart | roc_chart)
+
+confusion_data = t2_confusion.assign(
+    actual=t2_confusion['actual'].map({0: 'Real: Low/Moderate', 1: 'Real: High'}),
+    predicted=t2_confusion['predicted'].map({0: 'Previsto: Low/Moderate', 1: 'Previsto: High'}),
+)
+heatmap = alt.Chart(confusion_data).mark_rect().encode(
+    x=alt.X('predicted:N', title=None, axis=alt.Axis(labelAngle=-25)),
+    y=alt.Y('actual:N', title=None),
+    color=alt.Color('count:Q', title='Registros'),
+    tooltip=['model:N', 'actual:N', 'predicted:N', 'count:Q'],
+)
+counts = alt.Chart(confusion_data).mark_text(fontSize=16).encode(
+    x=alt.X('predicted:N'),
+    y=alt.Y('actual:N'),
+    text=alt.Text('count:Q'),
+    color=alt.value('black'),
+)
+display((heatmap + counts).properties(width=260, height=150).facet(
+    column=alt.Column('model:N', title='Matriz de confusão')
+))
+
+group_data = X_test[['Gender', 'Age']].copy()
+group_data['Faixa etária'] = pd.cut(
+    group_data['Age'],
+    bins=[0, 29, 44, 59, np.inf],
+    labels=['18–29', '30–44', '45–59', '60+'],
+    include_lowest=True,
+).astype('string').fillna('(ausente)')
+group_model = max(
+    t2_candidates,
+    key=lambda name: t2_params[name]['ap_confirmacao_media'],
+)
+ap_validation = pd.DataFrame([
+    {
+        'model': name,
+        'ap_mean': t2_params[name]['ap_confirmacao_media'],
+        'ap_std': t2_params[name]['ap_confirmacao_dp'],
+    }
+    for name in t2_candidates
+])
+ap_validation['ap_low'] = ap_validation['ap_mean'] - ap_validation['ap_std']
+ap_validation['ap_high'] = ap_validation['ap_mean'] + ap_validation['ap_std']
+ap_validation['model'] = pd.Categorical(
+    ap_validation['model'],
+    categories=[group_model, *[name for name in t2_candidates if name != group_model]],
+    ordered=True,
+)
+ap_rule = alt.Chart(ap_validation).mark_rule(strokeWidth=2).encode(
+    x=alt.X(
+        'ap_low:Q',
+        title='AP (eixo ampliado: 0,90–0,92; intervalo = ±1 DP entre folds)',
+        scale=alt.Scale(domain=[0.90, 0.92]),
+    ),
+    x2='ap_high:Q',
+    y=alt.Y('model:N', sort=[group_model, *[name for name in t2_candidates if name != group_model]],
+            title=None),
+    tooltip=['model:N', alt.Tooltip('ap_mean:Q', title='AP média', format='.4f'),
+             alt.Tooltip('ap_std:Q', title='DP entre folds', format='.4f')],
+)
+ap_points = alt.Chart(ap_validation).mark_circle(size=110).encode(
+    x=alt.X('ap_mean:Q', scale=alt.Scale(domain=[0.90, 0.92])),
+    y=alt.Y('model:N', sort=[group_model, *[name for name in t2_candidates if name != group_model]]),
+    color=alt.Color('model:N', title='Modelo'),
+    tooltip=['model:N', alt.Tooltip('ap_mean:Q', title='AP média', format='.4f'),
+             alt.Tooltip('ap_std:Q', title='DP entre folds', format='.4f')],
+)
+display((ap_rule + ap_points).properties(
+    width=600,
+    height=150,
+    title=alt.TitleParams(
+        text='AP de confirmação dos modelos otimizados',
+        subtitle='CV estratificada 5×3; barras mostram ±1 desvio padrão, não IC',
+    ),
+))
+
+group_predictions = t2_predictions.loc[t2_predictions['model'].eq(group_model)]
+print(f'Modelo analisado por grupo (maior AP de confirmação): {group_model}')
+group_report = summarize_groups(
+    group_predictions,
+    group_data,
+    {
+        'Gênero': ['Gender'],
+        'Faixa etária': ['Faixa etária'],
+        'Gênero × faixa etária': ['Gender', 'Faixa etária'],
+    },
+    min_group_size=100,
+    n_bootstrap=200,
+    seed=SEED,
+)
+group_columns = [
+    'model', 'grouping', 'group', 'n', 'positives', 'prevalence', 'status',
+    'false_positives', 'false_negatives',
+    'average_precision', 'average_precision_ci_low', 'average_precision_ci_high',
+    'precision', 'precision_ci_low', 'precision_ci_high',
+    'recall', 'recall_ci_low', 'recall_ci_high',
+    'f1', 'f1_ci_low', 'f1_ci_high',
+    'balanced_accuracy', 'balanced_accuracy_ci_low', 'balanced_accuracy_ci_high',
+    'roc_auc', 'roc_auc_ci_low', 'roc_auc_ci_high',
+]
+display(group_report[group_columns].sort_values(['model', 'grouping', 'group']))
+
+t2_importance = summarize_permutation_importance(
+    fitted_t2_models[group_model],
+    X_test,
+    y_test,
+    n_repeats=10,
+    seed=SEED,
+)
+display(t2_importance.head(10))''')
+code('''local_prediction_rows = t2_predictions.loc[t2_predictions['model'].eq(group_model)]
+local_cases = {
+    'Verdadeiro positivo': (1, 1),
+    'Falso positivo': (0, 1),
+    'Falso negativo': (1, 0),
+}
+local_case_indices = {}
+for label, (actual, predicted) in local_cases.items():
+    candidates = local_prediction_rows.loc[
+        local_prediction_rows['y_true'].eq(actual)
+        & local_prediction_rows['y_pred'].eq(predicted)
+    ]
+    if candidates.empty:
+        raise ValueError(f'Não há exemplos da categoria {label} para explicar.')
+    median_score = candidates['score'].median()
+    local_case_indices[label] = (
+        candidates['score'].sub(median_score).abs().sort_values().index[0]
+    )
+
+local_indices = list(local_case_indices.values())
+local_examples = X_test.loc[local_indices]
+local_shap_values = explain_local_shap(
+    fitted_t2_models[group_model],
+    X_train,
+    local_examples,
+    max_background=50,
+    seed=SEED,
+)
+for position, (label, row_index) in enumerate(local_case_indices.items()):
+    score = local_prediction_rows.loc[row_index, 'score']
+    print(f'{label} — índice {row_index}; probabilidade prevista de alto risco: {score:.3f}')
+    shap.plots.waterfall(local_shap_values[position], max_display=12)''')
 
 nb = nbf.v4.new_notebook(
     cells=cells,

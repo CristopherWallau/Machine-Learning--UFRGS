@@ -1,0 +1,45 @@
+{
+  "sha256_csv": "b19f9cc2776759632e1b51cbd32418f18d10589d55d02e914a60c32d0d9cce98",
+  "seed_busca": 42,
+  "seed_confirmacao": 2026,
+  "folds": 5,
+  "repeticoes_confirmacao": 3,
+  "top_k": 5,
+  "orcamento": {
+    "Regressão Logística": 40,
+    "HistGradientBoosting": 80,
+    "Random Forest": 40
+  },
+  "n_treino": 40000,
+  "espacos": {
+    "Regressão Logística": {
+      "model__C": "<scipy.stats._distn_infrastructure.rv_continuous_frozen object at 0x112da0750>",
+      "model__l1_ratio": "<scipy.stats._distn_infrastructure.rv_continuous_frozen object at 0x112cd7f20>",
+      "model__class_weight": "[None, 'balanced']"
+    },
+    "HistGradientBoosting": {
+      "model__learning_rate": "<scipy.stats._distn_infrastructure.rv_continuous_frozen object at 0x112686030>",
+      "model__max_leaf_nodes": "IntLogUniform(15, 127)",
+      "model__max_depth": "[None, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]",
+      "model__min_samples_leaf": "IntLogUniform(10, 200)",
+      "model__l2_regularization": "<scipy.stats._distn_infrastructure.rv_continuous_frozen object at 0x112d52410>",
+      "model__max_features": "<scipy.stats._distn_infrastructure.rv_continuous_frozen object at 0x112b5ba10>",
+      "model__class_weight": "[None, 'balanced']"
+    },
+    "Random Forest": {
+      "model__n_estimators": "<scipy.stats._distn_infrastructure.rv_discrete_frozen object at 0x112b7fed0>",
+      "model__max_depth": "[None, 8, 12, 16, 20, 24, 28, 32, 36, 40]",
+      "model__min_samples_leaf": "IntLogUniform(1, 50)",
+      "model__max_features": "['sqrt', 'log2', 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]",
+      "model__max_samples": "<scipy.stats._distn_infrastructure.rv_continuous_frozen object at 0x112ef8d60>",
+      "model__class_weight": "[None, 'balanced']"
+    }
+  },
+  "tempo_total_s": 1634.271826250013,
+  "python": "3.14.0",
+  "sklearn": "1.9.1",
+  "scipy": "1.18.1",
+  "pandas": "3.0.6",
+  "numpy": "2.5.4",
+  "joblib": "1.6.0"
+}

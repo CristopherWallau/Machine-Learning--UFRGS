@@ -1,5 +1,7 @@
 *.csv
 !trabalhos/trabalho-02/resultados/*.csv
+!trabalhos/trabalho-02/resultados/otimizacao/*.csv
+!trabalhos/trabalho-02/resultados/avaliacao/*.csv
 *.pdf
 *.parquet
 *.xlsx
@@ -10,3 +12,5 @@ __pycache__/
 .pytest_cache/
 trabalhos/trabalho-01/outputs/
 !**/.gitkeep
+# Pipelines finalistas: reproduzíveis por melhores_params.json
+*.joblib
