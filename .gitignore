@@ -14,3 +14,6 @@ trabalhos/trabalho-01/outputs/
 !**/.gitkeep
 # Pipelines finalistas: reproduzíveis por melhores_params.json
 *.joblib
+
+# Gerado por scripts/gerar_model_card.py
+trabalhos/trabalho-02/MODEL_CARD.html

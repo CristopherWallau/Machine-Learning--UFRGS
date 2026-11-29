@@ -355,17 +355,12 @@ facts = pd.DataFrame([
      f"{test_metrics['average_precision']:.3f} / {test_metrics['recall']:.3f} / {test_metrics['precision']:.3f}"),
 ], columns=['item', 'valor']).astype({'valor': str})
 display(facts)''')
-md('''### Interpretação (preencher após executar)
-- **Modelos mais promissores (top 3 por AP) e por quê:**
-- **Padrões e diferenças entre os modelos** (ex.: lineares vs. não lineares, árvore sem poda vs. ensembles, variância entre folds):
-- **O que os resultados sugerem sobre os dados** (verifique antes nas tabelas e gráficos das seções 5 a 7, por exemplo redundância entre scores emocionais e a separação de `Chronic_Stress`):
-- **Modelos escolhidos para o T2 e justificativa:**
-- **Limitações:** sem documentação de coleta, temporalidade e geração, não há validade clínica, representatividade nem natureza real/sintética confirmadas. Recall e precision usam o limiar padrão de cada modelo. Não há alegação de causalidade.
-
-### Pendências da entrega
-1. Registrar URL original, autor, licença, data de acesso e significado oficial das escalas.
-2. Confirmar a disponibilidade das features no momento da predição e revisar possíveis proxies do target.
-3. Preencher identificação do grupo, link do Colab e seções do template; declarar o apoio de IA conforme o enunciado.''')
+md('''### Interpretação do spot-checking (T1)
+- **Modelos mais promissores (top 3 por AP):** HistGradientBoosting (0,9085 ± 0,0039), Regressão Logística (0,9076 ± 0,0040) e Random Forest (0,9057 ± 0,0041). As diferenças entre os três ficam dentro de um desvio padrão entre folds.
+- **Padrões entre os modelos:** o modelo linear empata com os ensembles de árvores, o que sugere uma fronteira de decisão aproximadamente monotônica nos scores emocionais. A árvore sem poda tem AP muito inferior (0,59) por sobreajuste; k-NN e MLP ficam abaixo dos três primeiros. O SVC RBF fica próximo, mas tem custo de ajuste bem maior.
+- **O que os resultados sugerem sobre os dados:** os scores emocionais (depressão, ansiedade, humor, estabilidade) são fortemente correlacionados entre si e com o alvo, e `Chronic_Stress` separa bem as classes. Por isso, vários modelos simples alcançam AP alta.
+- **Modelos escolhidos para o T2:** HistGradientBoosting, Regressão Logística e Random Forest, os três finalistas pelo critério de AP. A otimização e a avaliação desses modelos estão na seção 13.
+- **Limitações:** sem documentação de coleta, temporalidade e geração, não há validade clínica, representatividade nem natureza real/sintética confirmadas. Recall e precision usam o limiar padrão de cada modelo. Não há alegação de causalidade.''')
 md('''## 12. Referências e transparência
 - Enunciado local: `docs/T1 - Enunciado.pdf`.
 - Template local: `docs/T1_Template_Spot-Check_Summary.docx.pdf`.
@@ -443,14 +438,20 @@ display(t2_metrics.set_index('model').style.format({
     metric: '{:.4f}' for metric in SCORE_METRICS
 }))
 
-pr_chart = alt.Chart(t2_curves.query("curve == 'Precision–Recall'")).mark_line().encode(
+# O Altair limita 5.000 linhas por gráfico e as curvas têm ~25 mil pontos;
+# exibimos ~500 pontos por curva (os pontos completos estão em curvas_holdout.csv).
+t2_curves_plot = pd.concat(
+    group.iloc[::max(1, len(group) // 500)]
+    for _, group in t2_curves.groupby(['model', 'curve'], sort=False)
+)
+pr_chart = alt.Chart(t2_curves_plot.query("curve == 'Precision–Recall'")).mark_line().encode(
     x=alt.X('x:Q', title='Recall'),
     y=alt.Y('y:Q', title='Precisão'),
     color=alt.Color('model:N', title='Candidato'),
     tooltip=['model:N', alt.Tooltip('x:Q', format='.3f'),
              alt.Tooltip('y:Q', format='.3f')],
 ).properties(width=350, height=280, title='Curva precisão–recall')
-roc_chart = alt.Chart(t2_curves.query("curve == 'ROC'")).mark_line().encode(
+roc_chart = alt.Chart(t2_curves_plot.query("curve == 'ROC'")).mark_line().encode(
     x=alt.X('x:Q', title='Taxa de falsos positivos'),
     y=alt.Y('y:Q', title='Taxa de verdadeiros positivos'),
     color=alt.Color('model:N', title='Candidato'),
@@ -599,6 +600,17 @@ for position, (label, row_index) in enumerate(local_case_indices.items()):
     score = local_prediction_rows.loc[row_index, 'score']
     print(f'{label} — índice {row_index}; probabilidade prevista de alto risco: {score:.3f}')
     shap.plots.waterfall(local_shap_values[position], max_display=12)''')
+md('''### Análise agregada de erros e limiar de decisão — T2
+
+Artefatos gerados por `python trabalhos/trabalho-02/analise_erros.py`, que reajusta os mesmos candidatos e confere que a AP no holdout coincide com `metricas_holdout.csv`. A célula abaixo exibe esses artefatos: curvas PR/ROC e matrizes de confusão dos três candidatos, a distribuição dos scores por classe e o perfil médio de TN, FP, FN e TP do modelo final. Também mostra quantos erros são comuns aos três modelos e precision/recall por limiar. O limiar é escolhido em predições fora do fold do treino; as colunas de holdout são apenas descritivas. O resumo está em `resultados/avaliacao/ANALISE_ERROS.md`.''')
+code('''from IPython.display import Image
+
+T2_EVAL = ROOT / 'trabalhos' / 'trabalho-02' / 'resultados' / 'avaliacao'
+for figure in ('curvas_pr_roc.png', 'matrizes_confusao.png', 'distribuicao_scores.png'):
+    display(Image(filename=str(T2_EVAL / figure)))
+display(pd.read_csv(T2_EVAL / 'perfil_erros.csv').round(2))
+display(pd.read_csv(T2_EVAL / 'erros_compartilhados.csv'))
+display(pd.read_csv(T2_EVAL / 'limiares_validacao.csv').round(3))''')
 
 nb = nbf.v4.new_notebook(
     cells=cells,
