@@ -33,8 +33,8 @@ from sklearn.model_selection import cross_val_predict
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from src.evaluation import evaluate_test_candidates
-from src.preprocessing import make_cv, split
+from src.evaluation import evaluate_test_candidates, summarize_groups
+from src.preprocessing import SEED, make_cv, split
 from src.tuning import build_pipeline
 
 DATA_PATH = ROOT / 'data' / 'raw' / 'mental_health_burnout_prediction_dataset.csv'
@@ -47,6 +47,7 @@ PROFILE_NUMERIC = ['Depression_Score', 'Anxiety_Score', 'Mood_Score',
                    'Emotional_Stability', 'Productivity_Score', 'Work_Hours_Per_Week',
                    'Sleep_Hours']
 THRESHOLDS = [0.2, 0.3, 0.4, 0.5, 0.6, 0.7]
+EXTRA_FACTORS = ['Country', 'Occupation', 'Employment_Status', 'Remote_Work']
 CONFIDENT = 0.2  # erro "confiante": FN com score < 0,2 ou FP com score > 0,8
 
 
@@ -233,6 +234,45 @@ def main() -> None:
     thresholds = pd.DataFrame(rows)
     thresholds.to_csv(OUTPUT_DIR / 'limiares_validacao.csv', index=False)
 
+    # Fatores adicionais (país, ocupação, emprego, trabalho remoto), modelo final.
+    extra_groups = summarize_groups(
+        final, X_test[EXTRA_FACTORS],
+        {column: [column] for column in EXTRA_FACTORS},
+        min_group_size=100, n_bootstrap=200, seed=SEED,
+    )
+    extra_groups = extra_groups.assign(
+        fnr=1 - extra_groups['recall'],
+        fpr=extra_groups['false_positives'] / (extra_groups['n'] - extra_groups['positives']),
+    )
+    extra_groups.to_csv(OUTPUT_DIR / 'metricas_por_grupo_extra.csv', index=False)
+    extra_summary = (
+        extra_groups.loc[extra_groups['status'].eq('ok')]
+        .groupby('grouping', sort=False)
+        .agg(grupos=('group', 'size'), n_min=('n', 'min'),
+             ap_min=('average_precision', 'min'), ap_max=('average_precision', 'max'),
+             recall_min=('recall', 'min'), recall_max=('recall', 'max'),
+             fpr_min=('fpr', 'min'), fpr_max=('fpr', 'max'))
+        .reset_index()
+    )
+
+    # Positivos por gênero: os casos High diferem entre gêneros?
+    positives = X_test.loc[y_test.eq(1)].assign(
+        score=final.loc[y_test.eq(1), 'score'],
+        detectado=final.loc[y_test.eq(1), 'y_pred'].eq(1),
+    )
+    by_gender = positives.groupby('Gender')
+    gender_positives = pd.DataFrame({
+        'positivos': by_gender.size(),
+        'recall': by_gender['detectado'].mean(),
+        'score_medio': by_gender['score'].mean(),
+        'Depression_Score': by_gender['Depression_Score'].mean(),
+        'Anxiety_Score': by_gender['Anxiety_Score'].mean(),
+        '%_Stress_High': by_gender['Stress_Level'].apply(lambda s: s.eq('High').mean() * 100),
+        '%_Chronic_Stress_Yes': by_gender['Chronic_Stress'].apply(
+            lambda s: s.eq('Yes').mean() * 100),
+    }).reset_index()
+    gender_positives.to_csv(OUTPUT_DIR / 'positivos_por_genero.csv', index=False)
+
     report = f"""# Análise agregada de erros e comparação gráfica — T2
 
 Gerado por `analise_erros.py`. Os três candidatos congelados foram reajustados
@@ -303,9 +343,20 @@ Reduzir o limiar para 0,3–0,4 aumenta o recall da classe High à custa de mais
 falsos alarmes. O limiar adequado depende do custo relativo de FN e FP no uso
 pretendido; para triagem, perder um caso de alto risco tende a custar mais.
 
+## Fatores adicionais ({final_name})
+
+Faixas das métricas entre os grupos com pelo menos 100 registros no holdout.
+Detalhes e IC 95% por bootstrap em `metricas_por_grupo_extra.csv`.
+
+{_table(extra_summary)}
+
+## Casos High por gênero ({final_name})
+
+{_table(gender_positives, 2)}
+
 ## Artefatos
 
-`curvas_pr_roc.png`, `matrizes_confusao.png`, `distribuicao_scores.png`,
+`metricas_por_grupo_extra.csv`, `positivos_por_genero.csv`, `curvas_pr_roc.png`, `matrizes_confusao.png`, `distribuicao_scores.png`,
 `perfil_erros.csv`, `erros_compartilhados.csv`, `limiares_validacao.csv`.
 """
     (OUTPUT_DIR / 'ANALISE_ERROS.md').write_text(report, encoding='utf-8')

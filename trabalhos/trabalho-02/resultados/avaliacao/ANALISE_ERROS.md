@@ -87,7 +87,27 @@ Reduzir o limiar para 0,3–0,4 aumenta o recall da classe High à custa de mais
 falsos alarmes. O limiar adequado depende do custo relativo de FN e FP no uso
 pretendido; para triagem, perder um caso de alto risco tende a custar mais.
 
+## Fatores adicionais (HistGradientBoosting)
+
+Faixas das métricas entre os grupos com pelo menos 100 registros no holdout.
+Detalhes e IC 95% por bootstrap em `metricas_por_grupo_extra.csv`.
+
+| grouping | grupos | n_min | ap_min | ap_max | recall_min | recall_max | fpr_min | fpr_max |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Country | 25 | 374 | 0.860 | 0.959 | 0.699 | 0.891 | 0.019 | 0.054 |
+| Occupation | 20 | 458 | 0.887 | 0.951 | 0.709 | 0.844 | 0.020 | 0.055 |
+| Employment_Status | 4 | 2453 | 0.915 | 0.922 | 0.761 | 0.795 | 0.033 | 0.039 |
+| Remote_Work | 3 | 3253 | 0.908 | 0.932 | 0.761 | 0.802 | 0.030 | 0.041 |
+
+## Casos High por gênero (HistGradientBoosting)
+
+| Gender | positivos | recall | score_medio | Depression_Score | Anxiety_Score | %_Stress_High | %_Chronic_Stress_Yes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Female | 702 | 0.76 | 0.73 | 75.76 | 76.02 | 66.38 | 62.96 |
+| Male | 622 | 0.82 | 0.77 | 77.47 | 77.20 | 68.49 | 65.43 |
+| Other | 646 | 0.78 | 0.74 | 76.43 | 75.81 | 65.48 | 62.85 |
+
 ## Artefatos
 
-`curvas_pr_roc.png`, `matrizes_confusao.png`, `distribuicao_scores.png`,
+`metricas_por_grupo_extra.csv`, `positivos_por_genero.csv`, `curvas_pr_roc.png`, `matrizes_confusao.png`, `distribuicao_scores.png`,
 `perfil_erros.csv`, `erros_compartilhados.csv`, `limiares_validacao.csv`.

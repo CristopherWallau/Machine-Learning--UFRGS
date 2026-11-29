@@ -77,9 +77,40 @@ Este modelo não substitui nenhum dos dois. Para triagem real, recomenda-se usar
 
 ## 3. Factors
 
-**Fatores relevantes.** Os fatores demográficos considerados são gênero (`Female`, `Male`, `Other`), faixa etária e país (25 países). Também importam a ocupação (20 categorias) e a condição de emprego. Eles foram escolhidos porque são atributos sensíveis, ou potenciais *proxies* deles, e porque o modelo poderia errar de forma desigual entre esses grupos. A instrumentação também é um fator relevante: as escalas de depressão, ansiedade e humor são autorrelatadas e têm origem desconhecida.
+O desempenho de um classificador pode variar entre subpopulações mesmo quando a métrica agregada é alta. Nesta seção identificamos os fatores que, *a priori*, poderiam fazer o desempenho variar e dizemos quais deles foram efetivamente avaliados.
 
-**Fatores de avaliação.** Avaliamos gênero, faixa etária (18–29, 30–44, 45–59 e 60+, definidas antes de consultar o teste) e a interseção gênero × faixa etária. Ficaram fora país e ocupação, porque têm muitos grupos pequenos no holdout, e a instrumentação, porque não há metadados sobre ela. Não há informação de etnia, renda familiar ou contexto clínico, então esses fatores não puderam ser avaliados.
+**Fatores relevantes**
+
+Organizamos os fatores nas três categorias do template. Eles foram identificados de três formas: pelo dicionário de variáveis do dataset, pela análise exploratória do T1 (seção 6 do notebook) e pela literatura, que associa burnout e saúde mental a gênero, idade, ocupação e contexto de trabalho.
+
+- **Grupos (atributos das pessoas):**
+    - **Gênero** (`Female`, `Male`, `Other`) e **faixa etária**. São atributos protegidos. Também há diferenças conhecidas, por gênero e idade, na prevalência relatada de depressão e ansiedade e na forma de responder a escalas autorrelatadas.
+    - **País** (25). Captura diferenças culturais na expressão do sofrimento psíquico e no estigma ao relatá-lo.
+    - **Ocupação** (20) e **situação de emprego** (empregado, autônomo, desempregado, estudante). Burnout é, por definição, um fenômeno ocupacional, então o rótulo pode ter significados diferentes para quem não trabalha.
+- **Instrumentação:** as escalas de depressão, ansiedade, humor e estabilidade emocional são autorrelatadas, e não sabemos qual instrumento as gerou, em que faixa nem com que confiabilidade. Escalas diferentes, ou a mesma escala traduzida, mudariam a distribuição das variáveis mais importantes do modelo (seção 7b). Esse pode ser o fator mais determinante em produção.
+- **Ambiente:**
+    - **Regime de trabalho** (presencial, híbrido, remoto), que muda a exposição a jornada longa e a isolamento.
+    - **Momento da coleta:** não sabemos se as escalas são medidas antes ou depois do rótulo, nem em que época.
+
+**Fatores de avaliação**
+
+Avaliamos o modelo final no holdout desagregando o desempenho pelos fatores abaixo. As faixas etárias foram definidas antes de consultar o teste.
+
+| Fator | Grupos | Menor grupo no holdout | Tipo de análise |
+| --- | ---: | ---: | --- |
+| Gênero | 3 | 3.314 | Unitária, com IC 95% |
+| Faixa etária (18–29, 30–44, 45–59, 60+) | 4 | 1.214 | Unitária, com IC 95% |
+| Gênero × faixa etária | 12 | 377 | Interseccional, com IC 95% |
+| País | 25 | 374 | Unitária, com IC 95% |
+| Ocupação | 20 | 458 | Unitária, com IC 95% |
+| Situação de emprego | 4 | 2.453 | Unitária, com IC 95% |
+| Regime de trabalho | 3 | 3.253 | Unitária, com IC 95% |
+
+Grupos com menos de 100 registros (os de idade ausente, entre 14 e 49 registros) foram sinalizados e ficaram fora das conclusões.
+
+Gênero e idade receberam a análise mais detalhada, incluindo a interseção, porque são atributos protegidos e têm grupos grandes o bastante para cruzar. Para país e ocupação, cruzar com gênero geraria cerca de 135 células, muitas com menos de 30 casos positivos, e por isso fizemos só a análise unitária.
+
+**Diferença entre fatores relevantes e avaliados.** A instrumentação e o momento da coleta não puderam ser avaliados, porque o dataset não tem metadados sobre eles. Também ficaram fora etnia, renda familiar, escolaridade combinada com país e contexto clínico (diagnósticos prévios, medicação), porque essas variáveis não existem no dataset ou não têm granularidade suficiente. Por isso, a auditoria deste card não cobre esses fatores. Em particular, não sabemos como o modelo se comporta com outro instrumento de medida, que seria a mudança mais provável num uso real.
 
 ## 4. Metrics
 
@@ -202,7 +233,20 @@ Além disso, 61% dos erros têm probabilidade entre 0,3 e 0,7, ou seja, estão n
 
 **Resultados interseccionais (gênero × idade, extremos de recall).** O menor recall foi o de Female × 45–59 (n = 1.047): 0,736 [0,672; 0,792], com AP de 0,897. Female × 30–44 teve 0,743 [0,689; 0,795]. Os maiores recalls foram os de Male × 60+ (n = 389), com 0,843 [0,767; 0,912], e Male × 18–29, com 0,829 [0,763; 0,887]. Os grupos com idade ausente têm menos de 100 registros (14–20) e foram sinalizados sem conclusões. A tabela completa está em `resultados/avaliacao/metricas_por_grupo.csv`.
 
-**Leitura de fairness.** A AP é estável entre os grupos (de 0,90 a 0,94, com ICs sobrepostos) e a FPR também (de 2,3% a 5,2%). A diferença mais consistente está na **FNR por gênero**: o modelo deixa de detectar 24,4% das mulheres de alto risco, contra 18,5% dos homens. Os ICs do recall quase não se sobrepõem, então não há igualdade de oportunidade estrita. A diferença se repete nas interseções femininas de 30–59 anos. A causa não foi identificada. Gênero tem importância quase nula no modelo (seção 7b), então a diferença deve vir da distribuição dos outros atributos por gênero, não de um uso direto da variável.
+**Outros fatores (país, ocupação, emprego e regime de trabalho).** Os grupos têm entre 374 e 3.382 registros no holdout.
+
+| Fator | Grupos | AP (mín.–máx.) | Recall (mín.–máx.) | FPR (mín.–máx.) |
+| --- | ---: | --- | --- | --- |
+| Situação de emprego | 4 | 0,915–0,922 | 0,761–0,795 | 3,3%–3,9% |
+| Regime de trabalho | 3 | 0,908–0,932 | 0,761–0,802 | 3,0%–4,1% |
+| Ocupação | 20 | 0,887–0,951 | 0,709–0,844 | 2,0%–5,5% |
+| País | 25 | 0,860–0,959 | 0,699–0,891 | 1,9%–5,4% |
+
+Situação de emprego e regime de trabalho são estáveis. Entre países e ocupações a variação é maior, mas os grupos são menores e os ICs largos. Por exemplo, o menor recall é o da Indonésia, 0,699 [0,602; 0,800], e o maior é o do Egito, 0,891 [0,822; 0,946]. Com 25 comparações, alguns extremos são esperados por acaso, então não tratamos essas diferenças como sistemáticas. Os detalhes estão em `resultados/avaliacao/metricas_por_grupo_extra.csv`.
+
+**Leitura de fairness.** A AP é estável entre os grupos de gênero e idade (de 0,90 a 0,94, com ICs sobrepostos) e a FPR também (de 2,3% a 5,2%). A diferença mais consistente está na **FNR por gênero**: o modelo deixa de detectar 24,4% das mulheres de alto risco, contra 18,5% dos homens. Os ICs do recall quase não se sobrepõem, então não há igualdade de oportunidade estrita, e a diferença se repete nas interseções femininas de 30 a 59 anos.
+
+Uma explicação plausível aparece nos próprios casos High. As mulheres de alto risco têm, em média, escalas um pouco menos extremas que os homens: depressão 75,8 contra 77,5, ansiedade 76,0 contra 77,2, `Stress_Level = High` em 66% contra 68% e `Chronic_Stress` em 63% contra 65%. Com isso, o score médio delas também é menor (0,73 contra 0,77), e mais casos ficam abaixo do limiar. Como gênero tem importância quase nula no modelo (seção 7b), a diferença vem do perfil dos casos e não de um uso direto da variável. Isso não a torna aceitável: em uso real, ela exigiria mitigação (seção 9). Os dados estão em `positivos_por_genero.csv`.
 
 ### 7b. Resultados de interpretabilidade do modelo
 
@@ -231,63 +275,142 @@ O modelo combina as escalas de forma aproximadamente aditiva, e os erros aparece
 
 - **O modelo resolve a tarefa pelos motivos certos?** Ele depende quase só de quatro escalas emocionais autorrelatadas. É uma relação plausível do ponto de vista do domínio, porque depressão e ansiedade estão associadas ao burnout. Mas é também uma relação próxima de circular: não sabemos se essas escalas foram medidas antes do rótulo, ou se foram usadas para construí-lo, como acontece com `Burnout_Score`. Se o rótulo for derivado delas, o modelo está reaprendendo a regra de geração, e não predizendo o burnout.
 - **Variáveis inesperadamente irrelevantes:** horas de trabalho, sono, satisfação no trabalho e equilíbrio vida-trabalho têm importância individual praticamente nula, embora a literatura as associe ao burnout. Uma explicação possível é que a informação delas já esteja contida nas escalas emocionais (correlação) ou que o dataset seja sintético.
-- **Proxies de atributos sensíveis:** gênero, idade, país e ocupação têm importância nula ou negativa (|Δ AP| < 0,0001). Não encontramos evidência de que o modelo use essas variáveis, nem diretamente nem por meio de um proxy forte. A diferença de FNR por gênero continua sem explicação.
+- **Proxies de atributos sensíveis:** gênero, idade, país e ocupação têm importância nula ou negativa (|Δ AP| < 0,0001). Não encontramos evidência de que o modelo use essas variáveis, nem diretamente nem por meio de um proxy forte. A diferença de FNR por gênero acompanha o perfil menos extremo dos casos High femininos (seção 7a).
 - **Diferenças entre grupos:** não calculamos importâncias separadas por grupo. Fica como trabalho futuro.
 - **Limites da análise:** a importância por permutação não é causal, e variáveis correlacionadas dividem a importância entre si. Os casos SHAP são ilustrativos.
 
 ## 8. Ethical Considerations
 
-**Dados sensíveis.** O dataset traz informação de saúde mental (depressão, ansiedade, terapia, histórico familiar), gênero, idade, país e renda, que são dados sensíveis pela LGPD. Os registros não têm identificação direta além de `Person_ID`, que foi removido. O CSV não é redistribuído no repositório.
+O modelo foi desenvolvido para fins acadêmicos, mas o tema (saúde mental e burnout) e o tipo de dado tornam a reflexão ética necessária. É comum transformar um exercício desse tipo em ferramenta de RH ou de bem-estar corporativo. Por isso, esta seção trata dos riscos concretos deste modelo, e não de riscos genéricos.
 
-**Impacto em vidas humanas.** O modelo não se destina a decisões reais. Se fosse usado para triagem, um falso negativo deixaria sem apoio uma pessoa em alto risco, e um falso positivo poderia estigmatizar alguém ou expor sua saúde mental ao empregador. Os dois danos são relevantes.
+**Dados sensíveis**
 
-**Mitigações adotadas.**
+O modelo usa, como entradas mais importantes, **dados de saúde mental**: escalas de depressão, ansiedade, humor e estabilidade emocional, além de frequência de terapia e histórico familiar de doença mental. Também usa gênero, idade, país, renda, ocupação e situação de emprego. Pela LGPD (art. 5º, II), dados de saúde são **dados pessoais sensíveis**, e tratá-los exige finalidade específica e consentimento destacado ou outra base legal do art. 11.
 
-- Exclusão de variáveis com vazamento ou temporalidade incerta.
-- Prevenção de vazamento entre treino e teste.
-- Seleção do modelo sem consultar o teste.
-- Auditoria por gênero, idade e interseção, com intervalos de confiança.
-- Verificação de proxies por meio da importância das variáveis.
-- Registro explícito das limitações.
+Como esses dados foram tratados neste trabalho:
 
-Não aplicamos restrições de fairness no treino.
+- usamos apenas um arquivo público do Kaggle, sem identificação direta;
+- `Person_ID` foi excluído das entradas;
+- o CSV não é redistribuído no repositório (`.gitignore`), e o notebook baixa o arquivo da fonte original;
+- nenhuma predição sobre registros individuais é publicada; as análises são agregadas.
 
-**Riscos e potenciais danos.**
+Mesmo assim, não sabemos se os registros vêm de pessoas reais nem se houve consentimento. Por isso tratamos o dado como sensível de qualquer forma.
 
-- **Mulheres de alto risco**, que têm FNR cerca de 6 pontos maior que a dos homens, ficariam proporcionalmente menos detectadas.
-- **Trabalhadores monitorados**, que seriam expostos se o modelo fosse usado por empregadores.
-- **Populações reais diferentes da do dataset**, onde o desempenho é desconhecido.
+**Impacto em vidas humanas**
 
-A probabilidade e a magnitude desses danos em uso real são incertas, porque a origem dos dados é desconhecida.
+O modelo não se destina a decisões reais (seção 2). Mesmo assim, ele trata de saúde e de emprego, dois aspectos centrais da vida, e um uso indevido teria consequências diretas:
 
-**Casos de uso conhecidamente problemáticos.**
+- **Falso negativo** (21,8% dos casos de alto risco no limiar 0,5): uma pessoa em alto risco seria classificada como fora de risco. Num programa de apoio, ela poderia deixar de receber atenção no momento em que mais precisa. Em saúde mental, a demora no apoio pode agravar o quadro.
+- **Falso positivo** (3,5% dos casos Low/Moderate): uma pessoa sem alto risco seria rotulada como em risco. Se o rótulo chegar a um empregador, pode haver estigma, discriminação velada (por exemplo, ser preterida em promoções) e exposição indevida de informação de saúde.
+- **Acerto (verdadeiro positivo):** mesmo quando o modelo acerta, o risco não desaparece. Uma organização que identifica empregados com alto risco de burnout pode agir para afastá-los, em vez de mudar as condições de trabalho que causam o problema.
 
-- Triagem ou vigilância de empregados.
-- Decisões de RH, seguro ou crédito.
-- Qualquer uso que trate a saída como diagnóstico.
-- Coleta de escalas de depressão e ansiedade sem consentimento informado.
+**Mitigações adotadas**
+
+| Risco | Mitigação aplicada neste trabalho |
+| --- | --- |
+| Vazamento do rótulo inflando o desempenho | Exclusão de `Burnout_Score` (reproduz o rótulo) e, por precaução, de `Mental_Health_Status` e `AI_Wellness_Recommendation` |
+| Resultados otimistas por seleção no teste | Pré-processamento dentro do pipeline; escolha do modelo só por validação cruzada; uma única leitura do holdout |
+| Erros desiguais entre grupos | Auditoria por gênero, idade, gênero × idade, país, ocupação, emprego e regime de trabalho, com IC 95% |
+| Uso de atributos sensíveis como atalho | Verificação de *proxies* pela importância por permutação: gênero, idade, país e ocupação mudam a AP em menos de 0,0001 |
+| Uso fora do escopo | Seção 2 com avisos explícitos e alternativas validadas |
+| Excesso de confiança nos resultados | Registro das limitações: dados possivelmente sintéticos, holdout já consultado, ausência de validação externa |
+
+Não aplicamos restrições de fairness no treino, como pós-processamento por grupo para igualar FNR, nem houve revisão por comitê de ética ou teste com populações afetadas. Num contexto real, as duas coisas seriam necessárias.
+
+**Riscos e potenciais danos**
+
+| Quem pode ser prejudicado | Dano | Probabilidade | Magnitude |
+| --- | --- | --- | --- |
+| Mulheres em alto risco | Menor detecção: FNR de 24,4%, contra 18,5% nos homens | Alta, se o modelo for usado como está | Média a alta: atraso no apoio |
+| Pessoas de países ou ocupações com recall menor (ex.: Indonésia, Malásia, *Business Owner*, em torno de 0,70) | Menor detecção | Incerta: com 25 países, parte da variação pode ser acaso | Média |
+| Trabalhadores avaliados por empregadores | Estigma, discriminação e exposição de dados de saúde | Depende do uso; alta em vigilância corporativa | Alta |
+| Populações fora da distribuição do dataset | Desempenho desconhecido, possivelmente muito pior | Alta: os dados provavelmente são sintéticos | Alta |
+| Quem confia na saída como diagnóstico | Decisões de saúde baseadas em rótulo não clínico | Média | Alta |
+
+A probabilidade e a magnitude em uso real continuam incertas, porque não conhecemos a origem dos dados nem a validade das escalas. Registramos que os riscos foram considerados, mesmo sem poder quantificá-los.
+
+**Casos de uso conhecidamente problemáticos**
+
+Estes casos se ligam diretamente aos usos fora do escopo da seção 2:
+
+- **Triagem automática de empregados por RH**, especialmente se ligada a desempenho, promoção ou desligamento.
+- **Vigilância contínua** do estado emocional por aplicativos corporativos de bem-estar ou de produtividade.
+- **Precificação ou elegibilidade** em seguros de saúde, seguros de vida ou crédito.
+- **Uso da saída como diagnóstico** ou como substituto de avaliação por profissional de saúde.
+- **Coleta de escalas de depressão e ansiedade** para alimentar o modelo sem consentimento informado e sem finalidade de cuidado.
 
 ## 9. Caveats and Recommendations
 
-- **Limitações conhecidas:**
-    - Os dados são provavelmente sintéticos, sem documentação de coleta, licença ou significado das escalas.
-    - O holdout já tinha sido consultado no T1.
-    - O `C` ótimo da Regressão Logística (0,00117) ficou no limite inferior do espaço de busca (1e-3), então ela pode estar levemente subotimizada.
-    - Não há validação externa.
-- **Grupos não avaliados:** país, ocupação, etnia e contexto socioeconômico. A representatividade da população real é desconhecida.
-- **Perguntas em aberto:**
-    - As escalas emocionais são medidas antes do rótulo, ou o rótulo é derivado delas?
-    - Por que a FNR é maior em mulheres?
-- **Testes antes de qualquer implantação:**
-    - Validação em dados reais e externos, com instrumentos clínicos conhecidos.
-    - Auditoria por país e ocupação com amostras suficientes.
-    - Escolha de limiar com custos de FN e FP definidos por especialistas, em dados de validação.
-- **Monitoramento e retreinamento:**
-    - Acompanhar a deriva das distribuições das escalas emocionais e da prevalência.
-    - Acompanhar a FNR por gênero e idade.
-    - Retreinar se houver mudança no instrumento de coleta, na população ou queda da AP.
-- **Supervisão humana:** toda saída deveria ser revisada por um profissional de saúde. O modelo nunca deve tomar decisões sozinho.
-- **Dataset ideal de avaliação:** dados reais, longitudinais (com as escalas medidas antes do desfecho), com rótulo clínico independente e com amostras de vários países, ocupações e grupos demográficos.
+Esta seção resume o que alguém precisaria saber antes de reutilizar o modelo, ou o pipeline, fora deste trabalho.
+
+**Limitações conhecidas**
+
+- **Dados provavelmente sintéticos.** Gênero, situação de emprego e regime de trabalho aparecem em proporções quase exatamente iguais, e as médias das escalas são muito regulares por classe (em torno de 30 e 70). Além disso, desempregados e estudantes recebem rótulo de burnout ocupacional. Se o dataset for sintético, o modelo aprendeu a regra do gerador, e a AP de 0,918 não diz nada sobre pessoas reais.
+- **Relação próxima de circular com o rótulo.** O modelo depende quase só das escalas de depressão e ansiedade. Se o rótulo tiver sido derivado delas, como acontece com `Burnout_Score`, o modelo apenas reproduz uma regra.
+- **Holdout já consultado no T1.** A seleção do T2 não usou o teste, mas ele não é inédito.
+- **Otimização com margem.** O `C` da Regressão Logística (0,00117) ficou no limite inferior do espaço de busca (1e-3), então o ótimo pode estar fora da faixa. Os ganhos da otimização (+0,002 a +0,005 de AP) são da ordem do desvio entre folds.
+- **Limiar não calibrado para um custo real.** O limiar de 0,5 é o padrão do estimador; a seção 4 mostra as alternativas.
+- **Sem validação externa** nem estudo de calibração das probabilidades.
+
+**Grupos relevantes não representados**
+
+- Etnia, renda familiar e contexto clínico não estão no dataset.
+- Menores de 18 e maiores de 65 anos não aparecem.
+- Países e ocupações fora das listas do dataset não são cobertos. A América Latina, por exemplo, só tem Brasil e México.
+- Não há trabalhadores informais nem setores como agricultura em larga escala ou indústria.
+
+Para todos esses grupos, o desempenho é desconhecido.
+
+**Perguntas em aberto**
+
+- As escalas emocionais são medidas antes do rótulo, ou o rótulo é derivado delas?
+- A FNR maior em mulheres se explica totalmente pelo perfil menos típico dos casos High femininos (seção 7a), ou há outro fator?
+- As diferenças de recall entre países (de 0,70 a 0,89) são reais ou flutuação amostral? Com 25 comparações, alguns extremos são esperados por acaso.
+- Variáveis com importância quase nula, como horas de trabalho e sono, seriam relevantes em dados reais?
+
+**Testes recomendados antes de qualquer implantação**
+
+1. Validação externa em dados reais, coletados com consentimento, com instrumentos psicométricos conhecidos (MBI, PHQ-9, GAD-7) e rótulo clínico independente das entradas.
+2. Verificação da temporalidade: usar apenas atributos medidos antes do desfecho.
+3. Calibração das probabilidades (curva de confiabilidade) e escolha do limiar com custos de FN e FP definidos com especialistas em saúde ocupacional, em dados de validação.
+4. Auditoria por gênero, idade, país e ocupação com amostras maiores e correção para comparações múltiplas. Se a diferença de FNR por gênero persistir, testar mitigações como limiares por grupo ou restrições de igualdade de oportunidade.
+5. Teste de robustez a mudanças de instrumento: outra escala, tradução ou faixa diferente nas variáveis emocionais.
+
+**Monitoramento após implantação**
+
+- Deriva nas distribuições de `Depression_Score`, `Anxiety_Score`, `Mood_Score` e `Emotional_Stability`, e na prevalência de alto risco.
+- AP e FNR globais e por gênero, faixa etária, país e ocupação, com alertas para diferenças fora dos intervalos deste card.
+- Taxa de categorias desconhecidas (países ou ocupações novos) e de valores ausentes nas entradas.
+
+**Supervisão humana**
+
+Nenhuma saída deve gerar uma ação sem revisão por um profissional de saúde. A revisão é especialmente necessária:
+
+- em casos na faixa de incerteza (probabilidade entre 0,3 e 0,7), onde estão 61% dos erros;
+- em casos classificados como fora de risco que tenham outros sinais de alerta;
+- sempre que a saída puder afetar o emprego, o seguro ou o acesso a cuidados.
+
+**Contextos especialmente inadequados**
+
+São os da seção 2 e da seção 8: RH, vigilância, seguros e crédito, diagnóstico, e populações fora da distribuição do dataset.
+
+**Gatilhos para retreinamento**
+
+- Mudança no instrumento ou no processo de coleta.
+- Deriva significativa nas escalas emocionais ou na prevalência.
+- Queda da AP global.
+- Aumento da diferença de FNR entre grupos.
+- Ampliação da população-alvo para novos países, ocupações ou faixas etárias.
+
+**Dataset ideal de avaliação**
+
+Dados reais e longitudinais, com as escalas medidas antes do desfecho e rótulo de burnout dado por avaliação clínica independente. A amostra deveria ser grande o bastante em cada combinação de gênero, idade, país e ocupação. A coleta deveria ter consentimento, documentação (*datasheet*) e licença conhecida.
+
+**Recomendações por perfil de usuário**
+
+- **Estudantes e praticantes de AM:** usar o repositório como exemplo de pipeline e de auditoria, não como evidência sobre burnout. Antes de qualquer conclusão sobre o domínio, reproduzir com dados documentados.
+- **Pesquisadores em saúde ocupacional:** as relações encontradas (seção 7b) são, no máximo, hipóteses a testar em dados reais.
+- **Gestores e organizações:** não usar este modelo para avaliar pessoas. Para cuidar da saúde mental de equipes, buscar instrumentos validados aplicados por profissionais, de forma voluntária e confidencial.
 
 ## Link para o notebook ou repositório
 
