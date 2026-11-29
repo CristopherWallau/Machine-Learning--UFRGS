@@ -29,18 +29,51 @@
 
 ## 2. Intended Use
 
-**Usos primários previstos.** O modelo é um exercício acadêmico de modelagem preditiva. Ele estima a probabilidade de um registro do dataset *Mental Health & Burnout Prediction* ter o rótulo `Burnout_Risk = High`, contra `Low` ou `Moderate`. O escopo se limita a dados com o mesmo esquema e a mesma distribuição desse arquivo. Pode servir para estudar métodos, como a comparação de modelos, a escolha de limiar e a auditoria por grupos.
+O modelo foi desenvolvido como exercício acadêmico de modelagem preditiva supervisionada, e não como produto ou ferramenta de saúde. Esta seção delimita esse propósito, porque ele condiciona a leitura de todos os resultados seguintes. Uma AP de 0,918 no holdout diz que o modelo reproduz bem o rótulo **deste arquivo**. Ela não mostra que o modelo detecta burnout em pessoas reais.
 
-**Usuários primários previstos.** A professora e os estudantes da disciplina, e praticantes de AM interessados no pipeline.
+**Usos primários previstos**
 
-**Usos fora do escopo.**
+O modelo recebe um registro com os 35 atributos de entrada do dataset *Mental Health & Burnout Prediction*. Esses atributos cobrem perfil sociodemográfico, condições de trabalho, sono, hábitos, uso de telas e escalas autorrelatadas de depressão, ansiedade, humor e estabilidade emocional. A saída é a probabilidade de o registro ter o rótulo `Burnout_Risk = High`, contra `Low` ou `Moderate`. Com o limiar padrão de 0,5, essa probabilidade vira uma classe binária. A seção 4 discute limiares alternativos.
 
-- **Diagnóstico ou triagem clínica de burnout:** o rótulo não é um diagnóstico, as escalas não estão documentadas e não houve validação clínica.
-- **Decisões sobre pessoas reais:** contratação, demissão, avaliação de desempenho, seguros ou crédito.
-- **Monitoramento de empregados.**
-- **Uso em populações ou instrumentos diferentes:** por exemplo, questionários com outras escalas de depressão ou ansiedade.
+O escopo é deliberadamente estreito:
 
-Quem precisar de triagem de saúde mental deve usar instrumentos clínicos validados, como o *Maslach Burnout Inventory*, aplicados por profissionais.
+- **Domínio:** apenas registros com o mesmo esquema, as mesmas categorias e as mesmas escalas do arquivo original. O arquivo tem adultos de 18 a 65 anos, de 25 países, 20 ocupações e quatro situações de emprego: empregado, autônomo, desempregado e estudante. O modelo não foi construído para uso geral em saúde mental ocupacional, nem para um país ou setor específico.
+- **Tarefa:** distinguir alto risco de não alto risco. A classe 0 junta `Low` e `Moderate` e, portanto, **não** significa ausência de burnout. O modelo também não estima o grau de risco dentro dessas categorias.
+- **Finalidade:** estudo metodológico. Dentro desse escopo, os usos previstos são:
+    - servir de *baseline* reprodutível para comparar outros algoritmos ou representações no mesmo dataset;
+    - ilustrar o pipeline completo sem vazamento, com seleção por validação cruzada e avaliação única no holdout;
+    - estudar o compromisso entre precisão e recall ao variar o limiar;
+    - servir de exemplo de auditoria desagregada por grupos e de análise de interpretabilidade.
+
+**Usuários primários previstos**
+
+Os usuários previstos são a professora e os estudantes da disciplina INF01017, e estudantes ou praticantes de aprendizado de máquina interessados no pipeline e na metodologia de avaliação. Supõe-se que conheçam AM e saibam ler AP, curvas PR e intervalos de confiança. O modelo não se destina a profissionais de saúde, gestores de RH, empregadores, seguradoras nem ao público em geral.
+
+Por isso, o modelo **não foi projetado para ser robusto** a entradas diferentes das de treino:
+
+- Colunas ausentes ou renomeadas fazem o pipeline falhar.
+- Categorias novas (outro país ou outra ocupação) são ignoradas silenciosamente pelo *one-hot*.
+- Escalas medidas em outra unidade ou faixa são aceitas sem aviso e produzem probabilidades sem significado.
+
+Quem usar o modelo deve garantir que os dados de entrada seguem exatamente o formato do arquivo original.
+
+**Usos fora do escopo**
+
+O modelo pode parecer cobrir os contextos abaixo, mas não foi projetado para eles e não deve ser usado neles:
+
+- **Diagnóstico ou triagem clínica de burnout ou de transtornos mentais.** O rótulo `Burnout_Risk` não é um diagnóstico, não sabemos como foi construído e não houve validação clínica. As escalas de depressão e ansiedade do dataset não têm instrumento, faixa ou validação documentados. *Não usar como substituto de avaliação profissional.*
+- **Decisões sobre pessoas reais.** Isso inclui contratação, demissão, promoção, avaliação de desempenho, concessão de licença, preço de seguro ou crédito. O modelo também não deve servir para priorizar quem recebe apoio psicológico quando os recursos forem escassos. *Um falso negativo deixaria sem apoio uma pessoa em alto risco, e um falso positivo poderia estigmatizá-la.*
+- **Monitoramento ou vigilância de empregados** por empregadores, plataformas de bem-estar corporativo ou aplicativos de produtividade, mesmo que de forma "agregada". Coletar escalas de depressão e ansiedade nesse contexto já é, em si, um risco à privacidade e à autonomia.
+- **Dados de outra população ou de outro instrumento.** Isso vale para menores de 18 ou maiores de 65 anos, para países e ocupações fora das listas do dataset e para escalas clínicas padronizadas (PHQ-9, GAD-7) convertidas para a faixa do dataset. *Não aplicável sem nova validação.*
+- **Predição longitudinal ou causal.** O modelo não prevê quem *vai* desenvolver burnout, porque a temporalidade entre atributos e rótulo é desconhecida. Também não indica *o que mudar* para reduzir o risco, porque a importância das variáveis não é causal (seção 7b).
+- **Interpretação de cada registro como uma pessoa real.** Há indícios fortes de que os dados sejam sintéticos (seção 6). Por exemplo, o conceito de burnout ocupacional é aplicado igualmente a desempregados e estudantes, que são metade dos registros.
+
+**Tecnologias com que o modelo pode ser confundido e alternativas.** O nome "predição de burnout" pode sugerir equivalência com:
+
+- **Instrumentos psicométricos validados:** *Maslach Burnout Inventory* (MBI) e *Copenhagen Burnout Inventory* (CBI) para burnout; PHQ-9 e GAD-7 para rastreio de depressão e ansiedade. São aplicados e interpretados por profissionais de saúde.
+- **Modelos de *people analytics*,** como os de previsão de rotatividade ou absenteísmo.
+
+Este modelo não substitui nenhum dos dois. Para triagem real, recomenda-se usar os instrumentos validados acima, sob supervisão profissional. Para pesquisa preditiva, recomenda-se usar dados reais, coletados com consentimento e com rótulo clínico independente (seção 9).
 
 ## 3. Factors
 
@@ -237,22 +270,22 @@ A probabilidade e a magnitude desses danos em uso real são incertas, porque a o
 ## 9. Caveats and Recommendations
 
 - **Limitações conhecidas:**
-  - Os dados são provavelmente sintéticos, sem documentação de coleta, licença ou significado das escalas.
-  - O holdout já tinha sido consultado no T1.
-  - O `C` ótimo da Regressão Logística (0,00117) ficou no limite inferior do espaço de busca (1e-3), então ela pode estar levemente subotimizada.
-  - Não há validação externa.
+    - Os dados são provavelmente sintéticos, sem documentação de coleta, licença ou significado das escalas.
+    - O holdout já tinha sido consultado no T1.
+    - O `C` ótimo da Regressão Logística (0,00117) ficou no limite inferior do espaço de busca (1e-3), então ela pode estar levemente subotimizada.
+    - Não há validação externa.
 - **Grupos não avaliados:** país, ocupação, etnia e contexto socioeconômico. A representatividade da população real é desconhecida.
 - **Perguntas em aberto:**
-  - As escalas emocionais são medidas antes do rótulo, ou o rótulo é derivado delas?
-  - Por que a FNR é maior em mulheres?
+    - As escalas emocionais são medidas antes do rótulo, ou o rótulo é derivado delas?
+    - Por que a FNR é maior em mulheres?
 - **Testes antes de qualquer implantação:**
-  - Validação em dados reais e externos, com instrumentos clínicos conhecidos.
-  - Auditoria por país e ocupação com amostras suficientes.
-  - Escolha de limiar com custos de FN e FP definidos por especialistas, em dados de validação.
+    - Validação em dados reais e externos, com instrumentos clínicos conhecidos.
+    - Auditoria por país e ocupação com amostras suficientes.
+    - Escolha de limiar com custos de FN e FP definidos por especialistas, em dados de validação.
 - **Monitoramento e retreinamento:**
-  - Acompanhar a deriva das distribuições das escalas emocionais e da prevalência.
-  - Acompanhar a FNR por gênero e idade.
-  - Retreinar se houver mudança no instrumento de coleta, na população ou queda da AP.
+    - Acompanhar a deriva das distribuições das escalas emocionais e da prevalência.
+    - Acompanhar a FNR por gênero e idade.
+    - Retreinar se houver mudança no instrumento de coleta, na população ou queda da AP.
 - **Supervisão humana:** toda saída deveria ser revisada por um profissional de saúde. O modelo nunca deve tomar decisões sozinho.
 - **Dataset ideal de avaliação:** dados reais, longitudinais (com as escalas medidas antes do desfecho), com rótulo clínico independente e com amostras de vários países, ocupações e grupos demográficos.
 
