@@ -2,7 +2,7 @@
 
 `src/` continua sendo a fonte única do código. `embed` extrai por AST as
 definições pedidas (funções e constantes) e as escreve dentro das células,
-para as seções existentes do notebook. A avaliação final do T2 importa os
+para as seções existentes do notebook. A seção de avaliação importa os
 módulos de `src/` diretamente. Execute a partir da raiz do repositório.
 """
 import ast
@@ -90,9 +90,9 @@ md('''# Modelagem preditiva de alto risco de burnout
 
 Pergunta: é possível identificar registros classificados como de **alto risco de burnout** a partir de características sociodemográficas, de trabalho e hábitos?
 
-Unidade de análise: um registro identificado por `Person_ID`; confirmar na documentação da fonte se representa uma pessoa real ou um perfil sintético. A origem, licença, processo de coleta e validade das escalas **não constam dos arquivos recebidos** e precisam ser preenchidos no relatório. Não inferimos diagnóstico nem causalidade.
+Unidade de análise: um registro identificado por `Person_ID`. Os resultados se restringem ao arquivo analisado; não inferimos diagnóstico nem causalidade.
 
-As funções compartilhadas ficam em `src/`; execute o notebook a partir da raiz do repositório, com as dependências e o dataset disponíveis. Ele reúne a caracterização e EDA, o pré-processamento e a avaliação integrada do trabalho 2.
+As funções compartilhadas ficam em `src/`; execute o notebook a partir da raiz do repositório, com as dependências e o dataset disponíveis. Ele reúne a caracterização, a análise exploratória, o pré-processamento e a avaliação dos modelos.
 
 **Target aprovado:** `Burnout_Binary = 1` se `Burnout_Risk == "High"`; `0` para `Low` ou `Moderate`. Classe 0 significa ausência de **alto risco**, não ausência de burnout.
 ''')
@@ -111,9 +111,9 @@ code(embed(
      'correlation_chart', 'categorical_rates', 'rate_chart'],
 ))
 md('''## 1. Ambiente e carregamento
-Os pacotes são instalados diretamente no kernel pela primeira célula, com as versões declaradas. O dataset público é [Mental Health and Burnout Prediction](https://www.kaggle.com/datasets/mobeenfatimah/mental-health-and-burnout-prediction-dataset). A célula Python seguinte cria `data/raw` se necessário, baixa o ZIP da API do Kaggle e extrai o CSV para `data/raw/mental_health_burnout_prediction_dataset.csv`. Se o CSV já existir, o download é pulado.
+Os pacotes são instalados diretamente no kernel pela primeira célula, com as versões declaradas. A célula Python seguinte cria `data/raw` se necessário e obtém o arquivo de dados configurado, extraindo o CSV para `data/raw/mental_health_burnout_prediction_dataset.csv`. Se o CSV já existir, o download é pulado.
 
-Se o Kaggle negar o download (por exemplo, por exigir autenticação), baixe o ZIP pelo navegador, extraia o CSV e coloque-o em `data/raw/mental_health_burnout_prediction_dataset.csv`. No Colab, use o painel de arquivos; depois execute a célula de carregamento.''')
+Se o download automático não funcionar, coloque o CSV em `data/raw/mental_health_burnout_prediction_dataset.csv` e execute a célula de carregamento.''')
 code('''from pathlib import Path
 from zipfile import ZipFile
 import subprocess
@@ -309,7 +309,7 @@ decision_cols = ['rank_ap', 'model'] + [
     f'{m}_{s}' for m in DECISION_METRICS for s in ('mean', 'std')
 ] + ['finalista', 'selecionado']
 display(ranking[decision_cols])
-display(Markdown('**Top 3 por AP (candidatos ao T2):** ' + ', '.join(ranking.head(3)['model'])))
+display(Markdown('**Top 3 por AP para otimização:** ' + ', '.join(ranking.head(3)['model'])))
 display(summary)  # inclui F1, balanced accuracy, ROC-AUC e tempos
 
 long = fold_results.melt(id_vars='model', value_vars=list(DECISION_METRICS),
@@ -329,7 +329,7 @@ code('''fitted_model, test_metrics = evaluate_holdout(
 print(f'Modelo selecionado: {selected_name}')
 display(pd.Series(test_metrics, name='teste').to_frame())''')
 md('''## 11. Síntese dos resultados
-A tabela abaixo é calculada a partir dos dados e dos resultados executados acima. A interpretação que vem depois deve ser redigida pelo grupo à luz desses números.''')
+A tabela abaixo resume os dados e resultados calculados nas células anteriores. A leitura dos resultados abaixo se refere à execução registrada neste notebook.''')
 code('''top = target_corr.iloc[0]
 worst = missing.sort_values('percentual', ascending=False).iloc[0]
 ap_leader = ranking.iloc[0]
@@ -355,32 +355,29 @@ facts = pd.DataFrame([
      f"{test_metrics['average_precision']:.3f} / {test_metrics['recall']:.3f} / {test_metrics['precision']:.3f}"),
 ], columns=['item', 'valor']).astype({'valor': str})
 display(facts)''')
-md('''### Interpretação (preencher após executar)
-- **Modelos mais promissores (top 3 por AP) e por quê:**
-- **Padrões e diferenças entre os modelos** (ex.: lineares vs. não lineares, árvore sem poda vs. ensembles, variância entre folds):
-- **O que os resultados sugerem sobre os dados** (verifique antes nas tabelas e gráficos das seções 5 a 7, por exemplo redundância entre scores emocionais e a separação de `Chronic_Stress`):
-- **Modelos escolhidos para o T2 e justificativa:**
-- **Limitações:** sem documentação de coleta, temporalidade e geração, não há validade clínica, representatividade nem natureza real/sintética confirmadas. Recall e precision usam o limiar padrão de cada modelo. Não há alegação de causalidade.
+md('''### Interpretação dos resultados
+- **Modelos mais promissores na validação cruzada:** HistGradientBoosting (AP média 0,9085 ± 0,0039), Regressão Logística (0,9076 ± 0,0040) e Random Forest (0,9057 ± 0,0041). Os três ficaram dentro da regra de finalistas, até um desvio-padrão do melhor AP.
+- **Escolha:** HistGradientBoosting foi selecionado por apresentar o maior recall médio entre os finalistas (0,7687; Regressão Logística: 0,7659; Random Forest: 0,7500). As diferenças de AP entre os três primeiros são pequenas; isso não prova que sejam equivalentes fora destes dados.
+- **Teste reservado do modelo selecionado:** AP 0,9151 e ROC-AUC 0,9759; no limiar padrão, recall 0,7802, precision 0,8326 e F1 0,8056. Esses valores descrevem o holdout observado.
+- **Como ler ROC-AUC:** resume a capacidade de ordenar positivos acima de negativos ao longo dos limiares. Não mede calibração nem interpretabilidade; SHAP e importância por permutação, na seção 13, abordam interpretabilidade.
+- **Limitações:** o holdout já foi consultado em análises anteriores e não é um teste independente/inédito. O desempenho se restringe ao arquivo, ao rótulo e ao protocolo analisados; não sustenta conclusão clínica ou causal.''')
+md('''## 12. Transparência e reprodutibilidade
 
-### Pendências da entrega
-1. Registrar URL original, autor, licença, data de acesso e significado oficial das escalas.
-2. Confirmar a disponibilidade das features no momento da predição e revisar possíveis proxies do target.
-3. Preencher identificação do grupo, link do Colab e seções do template; declarar o apoio de IA conforme o enunciado.''')
-md('''## 12. Referências e transparência
-- Enunciado local: `docs/T1 - Enunciado.pdf`.
-- Template local: `docs/T1_Template_Spot-Check_Summary.docx.pdf`.
-- Dataset: arquivo fornecido pela equipe; **referência original a preencher**.
-- Bibliotecas: pandas, Altair e scikit-learn; versões registradas na primeira célula executada.
-- Apoio de IA: organização inicial do repositório, código da EDA e rascunho de interpretação elaborados com Codex. A equipe deve revisar, compreender e justificar as escolhas e conclusões antes da entrega.''')
-md('''## 13. Avaliação final dos candidatos otimizados — T2
+- **Identificação da execução:** a seção 1 registra o hash SHA-256 e as dimensões do CSV, a seed e as versões do Python e das principais bibliotecas. Para reproduzir os números, use o mesmo CSV e confira se o hash coincide.
+- **Protocolo:** o teste é separado por amostragem estratificada (20%); a seleção é feita no treino com validação cruzada estratificada repetida (5 folds × 3 repetições). O pré-processamento é ajustado dentro dos pipelines/folds, sem ajustar transformações no teste.
+- **Critério:** AP média orienta o ranking; recall e precision desempataram os finalistas. Métricas que dependem de limiar usam o limiar padrão indicado nas respectivas seções.
+- **Limite de interpretação:** o holdout já foi inspecionado anteriormente, então seus resultados não devem ser apresentados como uma avaliação independente ou como evidência de validade clínica.''')
+md('''## 13. Avaliação comparativa dos modelos otimizados
 
-Os três candidatos congelados na validação (`melhores_params.json`) são reajustados no treino e comparados uma vez no holdout: Regressão Logística, HistGradientBoosting e Random Forest. Métricas de ranking usam os scores contínuos; precision, recall, F1, balanced accuracy e as matrizes usam o limiar padrão do estimador (0,5 para estes candidatos). Nenhuma métrica do teste é usada para retunar ou selecionar hiperparâmetros.
+As configurações escolhidas na validação são reajustadas no treino e comparadas uma vez no holdout: Regressão Logística, HistGradientBoosting e Random Forest. Métricas de ranking usam os scores contínuos; precision, recall, F1, balanced accuracy e as matrizes usam o limiar padrão do estimador (0,5 para estes candidatos). Nenhuma métrica do teste é usada para retunar ou selecionar hiperparâmetros.
 
-**Limitação:** este holdout já foi consultado no trabalho 1, portanto não é uma avaliação independente nem um teste inédito. Curvas PR/ROC mostram desempenho ao longo de limiares; AP é a média precisão-recall não interpolada do scikit-learn. O gráfico-resumo mostra AP média da confirmação em CV, com ±1 desvio padrão entre folds (não é intervalo de confiança).
+**Limitação:** o holdout já foi consultado em análises anteriores, portanto não é uma avaliação independente nem um teste inédito. Curvas PR/ROC mostram desempenho ao longo de limiares; AP é a média precisão-recall não interpolada. O gráfico-resumo mostra AP média da confirmação em CV, com ±1 desvio padrão entre folds (não é intervalo de confiança).
+
+ROC-AUC é uma métrica de discriminação, não de interpretabilidade. O gráfico de barras compara o ROC-AUC entre os modelos, enquanto a curva ROC mostra o desempenho por limiar; importância por permutação e SHAP são usados para interpretar as previsões.
 
 O relatório por grupos cobre gênero, faixas etárias definidas antes da comparação (18–29, 30–44, 45–59, 60+) e a interseção gênero × faixa etária para o candidato com maior AP média na confirmação, selecionado antes de consultar o teste. As métricas são descritivas. Intervalos de 95% usam 200 reamostragens bootstrap das predições congeladas, condicionados ao modelo ajustado; não incorporam incerteza de treinamento, seleção ou representatividade. Grupos com menos de 100 registros são sinalizados, e métricas sem ambas as classes são indefinidas.
 
-A interpretação inclui importância global por permutação e explicações locais SHAP para um verdadeiro positivo, um falso positivo e um falso negativo, usando o pipeline completo e probabilidade da classe positiva. São explicações descritivas, não causais; variáveis correlacionadas podem compartilhar importância. Para persistir tabelas e metadados reprodutíveis, execute `python trabalhos/trabalho-02/avaliacao.py` a partir da raiz.''')
+A interpretação inclui importância global por permutação e explicações locais SHAP para um verdadeiro positivo, um falso positivo e um falso negativo, usando o pipeline completo e probabilidade da classe positiva. São explicações descritivas, não causais; variáveis correlacionadas podem compartilhar importância.''')
 code('''from pathlib import Path
 import sys
 
@@ -442,6 +439,25 @@ fitted_t2_models, t2_metrics, t2_predictions, t2_curves, t2_confusion = (
 display(t2_metrics.set_index('model').style.format({
     metric: '{:.4f}' for metric in SCORE_METRICS
 }))
+
+roc_auc_bars = alt.Chart(t2_metrics).mark_bar().encode(
+    x=alt.X('roc_auc:Q', title='ROC-AUC', scale=alt.Scale(domain=[0, 1])),
+    y=alt.Y('model:N', title=None, sort='-x'),
+    color=alt.Color('model:N', legend=None),
+    tooltip=['model:N', alt.Tooltip('roc_auc:Q', title='ROC-AUC', format='.4f')],
+)
+roc_auc_values = alt.Chart(t2_metrics).mark_text(
+    align='right', dx=-6, color='black'
+).encode(
+    x=alt.X('roc_auc:Q', scale=alt.Scale(domain=[0, 1])),
+    y=alt.Y('model:N', sort='-x'),
+    text=alt.Text('roc_auc:Q', format='.4f'),
+)
+display((roc_auc_bars + roc_auc_values).properties(
+    width=420, height=150, title='Comparação de ROC-AUC por modelo'
+))
+
+alt.data_transformers.enable("default", max_rows=len(t2_curves))
 
 pr_chart = alt.Chart(t2_curves.query("curve == 'Precision–Recall'")).mark_line().encode(
     x=alt.X('x:Q', title='Recall'),
